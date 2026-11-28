@@ -1,0 +1,19 @@
+flowchart LR
+    E1["E1. Khách / thành viên<br/>vai trò mua và bán"]
+    E2["E2. Kiểm duyệt viên<br/>Quản trị viên"]
+    E3["E3. Người vận hành"]
+    E4["E4. PayPal<br/>khi được cấu hình"]
+    E5["E5. SMTP / dịch vụ hỗ trợ<br/>khi được cấu hình"]
+    P0(["0. HỆ THỐNG OLD SHOP<br/>Sàn giao dịch đồ cũ"])
+    E1 -->|"Thông tin tài khoản; truy vấn; tin bán; ảnh/video;<br/>giỏ hàng; đơn; đánh giá; liên hệ"| P0
+    P0 -->|"Phiên đăng nhập; danh sách/chi tiết; media;<br/>kết quả tìm; trạng thái đơn/giao dịch"| E1
+    E2 -->|"Yêu cầu duyệt; quyết định xử lý;<br/>cấu hình nghiệp vụ; truy vấn thống kê"| P0
+    P0 -->|"Tin/báo cáo chờ xử lý;<br/>kết quả quản trị; số liệu/nhật ký"| E2
+    E3 -->|"Profile seed + asset manifest;<br/>yêu cầu vận hành và phục hồi"| P0
+    P0 -->|"Manifest/run ID; tiến độ; sức khỏe;<br/>bản sao lưu; kết quả kiểm chứng"| E3
+    P0 -->|"Yêu cầu tạo/capture thanh toán"| E4
+    E4 -->|"Mã giao dịch; kết quả và số tiền"| P0
+    P0 -->|"Email đặt lại mật khẩu;<br/>nội dung liên hệ"| E5
+    E5 -->|"Kết quả gửi / mã phản hồi"| P0
+    classDef external fill:#fff4de,stroke:#b97619,color:#14253c;
+    class E1,E2,E3,E4,E5 external;

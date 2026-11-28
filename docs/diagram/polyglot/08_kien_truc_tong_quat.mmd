@@ -1,0 +1,47 @@
+flowchart TB
+    client["Trình duyệt<br/>khách / buyer / seller / moderator / admin"]
+        front["Angular 21 + Nginx<br/>localhost:57700"]
+        api["FastAPI — BUCKET_MODE<br/>localhost:57780<br/>auth / catalogue / commerce / admin / media"]
+        router["Bucket router<br/>seller → hash → bucket 0..255<br/>directory → owner + ownership_epoch"]
+        worker["Projection / recovery worker<br/>Mongo + graph delivery, retry / ACK<br/>expire reservation, cleanup, heartbeat"]
+        tools["CLI vận hành<br/>seed / verify / index / FDW<br/>move / reconcile / backup / restore"]
+    subgraph SQL["Dữ liệu có cấu trúc — PostgreSQL"]
+        core[("Core — 57730<br/>users / roles / wallet / contacts / category<br/>cart / orders / payments / reviews / logs<br/>directory / ID / operations / seed ledger")]
+        a[("Owner site A — 57731<br/>product / image / reservation<br/>stock ledger / lease / outbox")]
+        b[("Owner site B — 57732<br/>product / image / reservation<br/>stock ledger / lease / outbox")]
+        c[("Owner site C — 57733<br/>mở rộng / nhận bucket di chuyển<br/>không mặc định là replica")]
+        fdw["Core bucket_reporting.product<br/>postgres_fdw: UNION các owner hợp lệ<br/>read-only; kiểm tra lease / epoch / dataset"]
+    end
+    subgraph POLY["Các kho chuyên biệt — dùng chung giữa các owner"]
+        mongo[("MongoDB — 57717<br/>JSON mở rộng do Mongo sở hữu<br/>+ 6 read models theo contract")]
+        minio[("MinIO — 57790 / console 57791<br/>bytes ảnh / video / avatar<br/>SQL/Mongo chỉ giữ tham chiếu key")]
+        neo[("Neo4j — Bolt 57787 / UI 57774<br/>graph suy diễn + full-text metadata<br/>có thể rebuild từ nguồn")]
+    end
+    ext["PayPal / SMTP / hỗ trợ<br/>phụ thuộc cấu hình tích hợp"]
+    legacy["Hai deployment cũ vẫn độc lập<br/>58080: legacy polyglot<br/>57600: bucket A/B trước hợp nhất<br/>chưa cutover / không tự đồng bộ sang 57700"]
+    client <-->|"HTTP"| front
+    front <-->|"/api và /media proxy"| api
+    api <-->|"Auth / core transaction"| core
+    api --> router
+    router <-->|"Route / mapping / operation"| core
+    router <-->|"DML tại owner có lease hợp lệ"| a & b & c
+    api <-->|"Đọc/ghi JSON; revalidate kết quả graph"| mongo
+    api <-->|"Upload / GET / HEAD / video Range"| minio
+    neo -->|"Candidate IDs; SQL/Mongo lọc lại"| api
+    core -->|"Core outbox / bucket delivery"| worker
+    a & b & c -->|"Site event / delivery"| worker
+    mongo -->|"Metadata pending revision"| worker
+    worker -->|"Upsert / ACK revision"| mongo
+    worker -->|"Graph projection / retry"| neo
+    worker -->|"Cleanup object hết tham chiếu"| minio
+    worker -->|"Heartbeat / recovery / ACK"| core
+    a & b & c -->|"Remote reporting views"| fdw
+    tools <-->|"Báo cáo / EXPLAIN"| fdw
+    tools <-->|"Seed / setup / kiểm chứng"| core
+    api <-. "Provider requests / responses" .-> ext
+    classDef sql fill:#e8f1ff,stroke:#3972a8,color:#14253c;
+    classDef store fill:#e7f5ee,stroke:#278365,color:#14253c;
+    classDef note fill:#fff4de,stroke:#b97619,color:#14253c;
+    class core,a,b,c sql;
+    class mongo,minio,neo store;
+    class ext,legacy note;

@@ -47,8 +47,8 @@ jobs:
       - name: Ruff
         working-directory: backend
         run: |
-          ruff check app tests scripts etl
-          ruff format --check app tests scripts etl
+          ruff check app tests scripts etl seeding
+          ruff format --check app tests scripts etl seeding
 
       - name: Load schema and seed data
         working-directory: database
@@ -120,3 +120,19 @@ jobs:
           context: frontend
           push: false
           cache-from: type=gha,scope=frontend
+
+  bucket-polyglot:
+    name: Bucket + Mongo + MinIO + Neo4j + FDW integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Isolated seed, replay, commerce, storage and reporting tests
+        run: python3 deploy/scripts/test-polyglot.py > polyglot-tests.txt 2>&1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: bucket-polyglot-integration
+          path: |
+            polyglot-tests.txt
+            /tmp/oldshop-polyglot-*/polyglot-tests.xml

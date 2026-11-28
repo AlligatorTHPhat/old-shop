@@ -1,0 +1,42 @@
+flowchart TB
+    E1["E1. Khách / người bán / người mua"]
+    P21(["2.1 Xác thực quyền<br/>cấp ID, xác định owner + epoch"])
+    P22(["2.2 Lưu / sửa tin bán<br/>và liên kết ảnh-video"])
+    P23(["2.3 Kiểm tra và tải bytes<br/>phục vụ media qua API"])
+    P24(["2.4 Validate JSON metadata<br/>ghi revision + pending revision"])
+    P25(["2.5 Truy vấn danh sách / chi tiết<br/>hoặc ứng viên đồ thị"])
+    P26(["2.6 Đọc lại SQL + Mongo<br/>lọc quyền, visibility, revision<br/>ghép kết quả hợp lệ"])
+    P5(["5.0 Worker đồng bộ<br/>retry / ACK / cleanup"])
+    D1[("D1. Core: tài khoản / danh mục<br/>directory / global ID / operation")]
+    D2[("D2. Owner site: product<br/>product_image / app_event + delivery")]
+    D3[("D3. Mongo: product_details<br/>attributes / tags / image_metadata")]
+    D4[("D4. MinIO: object bytes")]
+    D5[("D5. Neo4j: Product / Image<br/>full-text và quan hệ")]
+    E1 -->|"Tin mới / sửa / xóa + idempotency key"| P21
+    P21 <-->|"Quyền, route, owner hiện hành"| D1
+    P21 -->|"ID và route đã kiểm tra"| P22
+    P22 <-->|"Business fields + image refs; sự kiện cùng transaction"| D2
+    E1 -->|"Ảnh / video; yêu cầu GET / HEAD / Range"| P23
+    P23 <-->|"Upload / stat / đọc bytes"| D4
+    P23 -->|"Object key, MIME, size"| P22
+    P23 -->|"Bytes hoặc kết quả upload"| E1
+    E1 -->|"Attributes / tags / chú thích ảnh"| P24
+    D2 -->|"Ảnh thuộc sản phẩm và quyền người bán"| P24
+    P24 <-->|"JSON hợp lệ / revision tăng"| D3
+    P24 -->|"Kết quả cập nhật"| E1
+    E1 -->|"Bộ lọc / ID / từ khóa metadata"| P25
+    D1 -->|"Site đang hoạt động / route"| P25
+    D2 -->|"Danh sách / chi tiết SQL"| P25
+    D5 -->|"Candidate IDs + revision / trạng thái"| P25
+    P25 -->|"Ứng viên cần kiểm tra"| P26
+    D2 -->|"Giá, stock, visibility, ảnh hiện tại"| P26
+    D3 -->|"JSON + membership / revision hiện tại"| P26
+    P26 -->|"Kết quả hợp lệ hoặc 503 khi phụ thuộc lỗi"| E1
+    D2 -->|"Outbox pending"| P5
+    D3 -->|"Metadata pending revision"| P5
+    P5 -->|"Upsert read model, giữ trường Mongo-owned"| D3
+    P5 -->|"Upsert / xóa graph"| D5
+    P5 -->|"ACK sau xử lý thành công; retry nếu lỗi"| D2
+    P5 -->|"ACK revision nếu ảnh/revision vẫn khớp"| D3
+    classDef store fill:#e7f5ee,stroke:#278365,color:#14253c;
+    class D1,D2,D3,D4,D5 store;

@@ -1,7 +1,6 @@
 """Resumable, insert-only imports. Detect drift instead of replacing user edits."""
 
 import hashlib
-import shutil
 import uuid
 from datetime import datetime
 from decimal import Decimal
@@ -123,6 +122,17 @@ def fingerprints() -> dict:
             "namespace": settings.BUCKET_DATASET,
             "generation": settings.GRAPH_GENERATION,
         },
+        "storage_target": {
+            "backend": settings.STORAGE_BACKEND,
+            "endpoint": settings.MINIO_ENDPOINT
+            if settings.STORAGE_BACKEND == "minio"
+            else str(settings.MEDIA_DIR.resolve()),
+            "buckets": [
+                settings.MINIO_BUCKET_PRODUCT_IMAGES,
+                settings.MINIO_BUCKET_PRODUCT_VIDEOS,
+                settings.MINIO_BUCKET_USER_AVATARS,
+            ],
+        },
     }
 
 
@@ -138,6 +148,7 @@ def plan(profile: str, scale=1) -> dict:
         scale=scale,
         dataset_hash=data["digest"],
         contract_digest=load_contract().digest(),
+        provenance=data.get("provenance", {"recipe": "legacy-v2"}),
         fingerprint=fingerprints(),
     )
 
@@ -226,6 +237,8 @@ def bind(data: dict, dataset_id: str) -> tuple[dict, dict]:
                 row["contact_id"] = mapping[("user", row["contact_id"])]
     for row in data["metadata"]:
         row["image_id"] = mapping[("image", row["image_id"])]
+        row["product_id"] = mapping[("product", row["product_id"])]
+    for row in data.get("videos", []):
         row["product_id"] = mapping[("product", row["product_id"])]
     return data, mapping
 
@@ -420,14 +433,19 @@ def apply(document: dict, project=True):
                     check=False,
                 )
         phase(run_id, "media")
+        from app.services.storage import get_storage
+
         for image in data["images"]:
-            source = DATABASE / "03_seeds/media/products" / image["asset"]
-            target = settings.MEDIA_DIR / image["image_url"].removeprefix("/media/")
-            if target.exists() and hashlib.sha256(target.read_bytes()).hexdigest() != image["sha256"]:
-                raise ValueError("Media key has different content; refusing overwrite")
-            target.parent.mkdir(parents=True, exist_ok=True)
-            if not target.exists():
-                shutil.copyfile(source, target)
+            source = (
+                DATABASE / image["asset"]
+                if "provenance" in data
+                else DATABASE / "03_seeds/media/products" / image["asset"]
+            )
+            get_storage().ensure_file(image["image_url"].removeprefix("/media/"), source, image["sha256"])
+        for video in data.get("videos", []):
+            get_storage().ensure_file(
+                video["video_url"].removeprefix("/media/"), DATABASE / video["source"], video["sha256"]
+            )
         if project:
             phase(run_id, "projection")
             from app.buckets.projection import backfill, seed_metadata

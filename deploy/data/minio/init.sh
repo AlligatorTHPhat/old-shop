@@ -2,7 +2,7 @@
 set -eu
 : "${MINIO_APP_ACCESS_KEY:?}" "${MINIO_APP_SECRET_KEY:?}"
 export MC_CONFIG_DIR=/tmp/oldshop-mc
-mc alias set store http://minio:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null
+mc alias set store "${MINIO_SERVICE_ENDPOINT:-http://minio:9000}" "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null
 for bucket in product-images product-videos user-avatars attachments; do
   mc mb --ignore-existing "store/$bucket" >/dev/null
   mc anonymous set none "store/$bucket" >/dev/null
@@ -18,6 +18,6 @@ if ! mc admin user info store "$MINIO_APP_ACCESS_KEY" >/dev/null 2>&1; then
   mc admin user add store "$MINIO_APP_ACCESS_KEY" "$MINIO_APP_SECRET_KEY" >/dev/null
 fi
 mc admin policy attach store oldshop-media --user "$MINIO_APP_ACCESS_KEY" >/dev/null
-mc alias set application http://minio:9000 "$MINIO_APP_ACCESS_KEY" "$MINIO_APP_SECRET_KEY" >/dev/null
+mc alias set application "${MINIO_SERVICE_ENDPOINT:-http://minio:9000}" "$MINIO_APP_ACCESS_KEY" "$MINIO_APP_SECRET_KEY" >/dev/null
 mc ls application/product-images >/dev/null
 echo 'Private buckets and bucket-scoped application user ready.'

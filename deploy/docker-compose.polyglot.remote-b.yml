@@ -1,0 +1,30 @@
+# Distributed Polyglot deployment:
+# Machine A: Core, Site A/C, MongoDB, MinIO, Neo4j, application.
+# Machine B: PostgreSQL Site B.
+
+services:
+  site-b:
+    profiles: !override [local-site-b]
+
+  backend:
+    environment:
+      BUCKET_SITE_URLS: '{"A":"postgresql://bucket_app:${BUCKET_APP_PASSWORD}@site-a:5432/oldshop_1","B":"postgresql://bucket_app:${BUCKET_APP_PASSWORD}@192.168.56.101:57732/oldshop_2","C":"postgresql://bucket_app:${BUCKET_APP_PASSWORD}@site-c:5432/oldshop_3"}'
+    depends_on: !override
+      core:
+        condition: service_healthy
+      site-a:
+        condition: service_healthy
+      mongo:
+        condition: service_started
+      neo4j:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+
+  worker:
+    environment:
+      BUCKET_SITE_URLS: '{"A":"postgresql://bucket_app:${BUCKET_APP_PASSWORD}@site-a:5432/oldshop_1","B":"postgresql://bucket_app:${BUCKET_APP_PASSWORD}@192.168.56.101:57732/oldshop_2","C":"postgresql://bucket_app:${BUCKET_APP_PASSWORD}@site-c:5432/oldshop_3"}'
+
+  tools:
+    environment:
+      BUCKET_SITE_URLS: '{"A":"postgresql://bucket_admin:${BUCKET_PG_PASSWORD}@site-a:5432/oldshop_1","B":"postgresql://bucket_admin:${BUCKET_PG_PASSWORD}@192.168.56.101:57732/oldshop_2","C":"postgresql://bucket_admin:${BUCKET_PG_PASSWORD}@site-c:5432/oldshop_3"}'

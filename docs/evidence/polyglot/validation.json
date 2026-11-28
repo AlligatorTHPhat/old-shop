@@ -1,0 +1,79 @@
+{
+  "checked_on": "2026-11-27",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "environment": "isolated one-host Docker laboratory",
+  "dataset": {
+    "profile": "demo-v3-polyglot",
+    "run_id": "d6845bd7-c443-42bc-937f-ea8faeeff63a",
+    "sha256": "4eaeefb855972708d0eb9116cc7ede1ef3f906187e2dab33d29552ee3d1392b8",
+    "seed_counts": {
+      "users": 40,
+      "products": 1000,
+      "images": 2000,
+      "orders": 120,
+      "order_details": 240,
+      "reviews": 56
+    },
+    "replay_same_run_and_hash": true,
+    "legacy_demo_v2_sha256": "317901cdd82e003a99b8e136928f863e5505f67a19166abe1bc2ad91223fecf4"
+  },
+  "unit_tests": {
+    "seed_profiles_passed": 11
+  },
+  "integration_tests": {
+    "passed": 26,
+    "elapsed_seconds": 83.35,
+    "pending_final_run": false
+  },
+  "legacy_regression": {
+    "passed": 229,
+    "skipped": 85,
+    "skip_reason": "Bucket, Mongo/MinIO and other optional profile prerequisites disabled in the isolated legacy run"
+  },
+  "local_ci_runner": {
+    "result": "PASS",
+    "project": "oldshop-polyglot-test-b74948e4"
+  },
+  "service_failure_probes": {
+    "neo4j": "PASS; Mongo delivery continued",
+    "minio": "PASS",
+    "mongo": "PASS",
+    "site_b": "PASS; FDW rejected incomplete data"
+  },
+  "restore": {
+    "result": "PASS",
+    "sql_scopes": [
+      "A",
+      "B",
+      "C",
+      "core"
+    ],
+    "mongo_restored": true,
+    "separate_minio": true,
+    "media_objects": 34,
+    "graph_generation": 124129073,
+    "http_on_restored_targets": true,
+    "elapsed_seconds": 138.158
+  },
+  "not_claimed": [
+    "Legacy data/traffic cutover",
+    "Physical two-host acceptance",
+    "Production load/SLA",
+    "HA/automatic failover",
+    "Remote GitHub Actions run"
+  ],
+  "packaged_runtime_smoke": {
+    "result": "PASS",
+    "via_frontend_proxy": true,
+    "idempotency": true,
+    "minio_uploads": true,
+    "graph_search": true,
+    "image_video_cleanup": true
+  },
+  "index_verification": {
+    "result": "PASS",
+    "neo4j": "PASS",
+    "read_only": true,
+    "explain": true
+  }
+}

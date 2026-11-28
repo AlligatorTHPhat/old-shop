@@ -200,12 +200,12 @@ def metadata(product: dict, document: dict) -> bool:
             return False
         if node["revision"] > revision:
             return True
-        count = tx.run(
+        current_images = tx.run(
             "CYPHER 5 MATCH(p:Product {key:$key})-[:HAS_IMAGE]->(i:Image) "
-            "WHERE i.deleted=false RETURN count(i) AS count",
+            "WHERE i.deleted=false RETURN collect(i.image_id) AS ids",
             key=key("product", product["product_id"]),
-        ).single()["count"]
-        if count != len(images):
+        ).single()["ids"]
+        if sorted(current_images) != sorted(image["image_id"] for image in product["product_images"]):
             return False
         tx.run(
             "CYPHER 5 UNWIND $images AS item MATCH(i:Image {key:item.key}) SET i += item,i.metadata_revision=$revision",
@@ -227,10 +227,12 @@ def order(order: dict, items: list[dict]):
         k = key("order", order["order_id"])
         tx.run(
             "CYPHER 5 MERGE(o:Order {key:$key}) SET o._lock=coalesce(o._lock,0)+1,o.order_id=$id,"
-            "o.status=$status MERGE(u:User {key:$user_key}) SET u.user_id=$buyer MERGE(u)-[:PLACED]->(o)",
+            "o.status=$status,o.deleted=$deleted MERGE(u:User {key:$user_key}) "
+            "SET u.user_id=$buyer MERGE(u)-[:PLACED]->(o)",
             key=k,
             id=order["order_id"],
             status=order["order_status"],
+            deleted=order["is_deleted"],
             user_key=key("user", order["buyer_id"]),
             buyer=order["buyer_id"],
         ).consume()
@@ -238,12 +240,18 @@ def order(order: dict, items: list[dict]):
             tx.run(
                 "CYPHER 5 MATCH(o:Order {key:$order_key}) MATCH(p:Product {key:$product_key}) "
                 "MERGE(l:OrderItem {key:$key}) SET l.quantity=$quantity "
-                "MERGE(o)-[:HAS_ITEM]->(l) MERGE(l)-[:OF_PRODUCT]->(p)",
+                "MERGE(o)-[:HAS_ITEM]->(l) WITH l,p OPTIONAL MATCH(l)-[old:OF_PRODUCT]->() DELETE old "
+                "MERGE(l)-[:OF_PRODUCT]->(p)",
                 order_key=k,
                 product_key=key("product", item["product_id"]),
                 key=key("order_item", item["order_detail_id"]),
                 quantity=item["quantity"],
             ).consume()
+        tx.run(
+            "CYPHER 5 MATCH(o:Order {key:$key})-[:HAS_ITEM]->(i:OrderItem) WHERE NOT i.key IN $keys DETACH DELETE i",
+            key=k,
+            keys=[key("order_item", item["order_detail_id"]) for item in items],
+        ).consume()
 
     write(apply)
 
@@ -264,6 +272,21 @@ def review(row: dict):
     write(apply)
 
 
+def remove(label: str, kind: str, identifier: int):
+    if (label, kind) not in (("Order", "order"), ("Review", "review")):
+        raise ValueError("Unsupported graph tombstone")
+
+    def apply(tx):
+        if label == "Order":
+            tx.run(
+                "CYPHER 5 MATCH(o:Order {key:$key})-[:HAS_ITEM]->(i:OrderItem) DETACH DELETE i",
+                key=key(kind, identifier),
+            ).consume()
+        tx.run(f"CYPHER 5 MATCH(n:{label} {{key:$key}}) DETACH DELETE n", key=key(kind, identifier)).consume()
+
+    write(apply)
+
+
 def search(query: str, offset=0, limit=100) -> list[dict]:
     from neo4j import Query
     from neo4j.exceptions import Neo4jError, ServiceUnavailable
@@ -275,7 +298,7 @@ def search(query: str, offset=0, limit=100) -> list[dict]:
             Query(
                 "CYPHER 5 CALL db.index.fulltext.queryNodes('image_metadata_text',$query) YIELD node AS i,score "
                 "MATCH(p:Product)-[:HAS_IMAGE]->(i) WHERE i.namespace=$namespace AND "
-                "i.deleted=false AND p.deleted=false "
+                "i.deleted=false AND p.deleted=false AND p.visible=true "
                 "RETURN i.image_id AS image_id,p.product_id AS product_id,score "
                 "ORDER BY score DESC,i.image_id ASC SKIP $offset LIMIT $limit",
                 timeout=settings.GRAPH_TIMEOUT_SECONDS,
@@ -302,7 +325,7 @@ def related(product_id: int, limit: int = 20) -> list[int]:
             "CYPHER 5 MATCH(p:Product {key:$key})-[:IN_CATEGORY]->(c)<-[:IN_CATEGORY]-(other:Product) "
             "WHERE other.key<>p.key AND other.visible=true AND other.seller_id<>p.seller_id "
             "OPTIONAL MATCH(o:Order)-[:HAS_ITEM]->(:OrderItem)-[:OF_PRODUCT]->(p),"
-            "(o)-[:HAS_ITEM]->(:OrderItem)-[:OF_PRODUCT]->(other) WHERE o.status=3 "
+            "(o)-[:HAS_ITEM]->(:OrderItem)-[:OF_PRODUCT]->(other) WHERE o.status=3 AND coalesce(o.deleted,false)=false "
             "RETURN other.product_id AS id,count(DISTINCT o) AS common ORDER BY common DESC,id ASC LIMIT $limit",
             timeout=float(settings.GRAPH_TIMEOUT_SECONDS),
         ),

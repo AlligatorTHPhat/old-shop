@@ -1,0 +1,135 @@
+erDiagram
+    direction LR
+    NGUOI_DUNG {
+        id user_id
+        string username
+        string email
+        boolean is_active
+    }
+    VAI_TRO {
+        id role_id
+        string role_name
+    }
+    DANH_MUC {
+        id category_id
+        string name
+    }
+    SAN_PHAM {
+        id product_id
+        string title
+        money price
+        int quantity
+        enum status
+    }
+    ANH_SAN_PHAM {
+        id image_id
+        boolean is_primary
+        int display_order
+    }
+    DOI_TUONG_MEDIA {
+        string bucket
+        string object_key
+        string content_type
+        int size
+    }
+    HO_SO_JSON {
+        id product_id
+        json attributes
+        array tags
+        array image_metadata
+        int metadata_revision
+    }
+    DIA_CHI {
+        id contact_id
+        string address
+        string phone_number
+    }
+    GIO_HANG {
+        id cart_id
+    }
+    MUC_GIO_HANG {
+        id cart_item_id
+        int quantity
+    }
+    GIU_HANG {
+        uuid reservation_id
+        int quantity
+        enum state
+        datetime expires_at
+    }
+    DON_HANG {
+        id order_id
+        money final_amount
+        enum order_status
+        string shipping_address_snapshot
+    }
+    CHI_TIET_DON {
+        id order_detail_id
+        int quantity
+        money price_at_purchase
+        json product_snapshot
+    }
+    PHAN_GIAO_HANG {
+        id order_id
+        id seller_id
+        enum status
+    }
+    PHUONG_THUC_THANH_TOAN {
+        id payment_method_id
+        string method_name
+    }
+    GIAO_DICH {
+        id transaction_id
+        money amount
+        enum transaction_status
+        string provider_transaction_id
+    }
+    VOUCHER {
+        id voucher_id
+        string code
+        money discount_value
+    }
+    DANH_GIA_BAO_CAO {
+        id review_id
+        int rating
+        string content
+    }
+    PHAN_HOI_HE_THONG {
+        id feedback_id
+        string guest_email
+        string content
+    }
+    NHAT_KY {
+        id log_id
+        string action
+    }
+    NGUOI_DUNG }o--o{ VAI_TRO : "được phân quyền"
+    NGUOI_DUNG ||--o{ SAN_PHAM : "đăng bán"
+    DANH_MUC ||--o{ SAN_PHAM : "phân loại"
+    DANH_MUC o|--o{ DANH_MUC : "cha / con"
+    SAN_PHAM ||--o{ ANH_SAN_PHAM : "có"
+    DOI_TUONG_MEDIA ||--o{ ANH_SAN_PHAM : "bytes của ảnh"
+    DOI_TUONG_MEDIA o|--o{ SAN_PHAM : "video tùy chọn"
+    SAN_PHAM ||..o| HO_SO_JSON : "mở rộng / bản chiếu"
+    NGUOI_DUNG ||--o{ DIA_CHI : "sở hữu"
+    NGUOI_DUNG ||--o| GIO_HANG : "có"
+    GIO_HANG ||--o{ MUC_GIO_HANG : "chứa"
+    SAN_PHAM ||--o{ MUC_GIO_HANG : "được chọn"
+    SAN_PHAM ||--o{ GIU_HANG : "được giữ tồn kho"
+    MUC_GIO_HANG o|..o| GIU_HANG : "giữ hàng hiện hành"
+    NGUOI_DUNG ||--o{ DON_HANG : "đặt mua"
+    DIA_CHI ||--o{ DON_HANG : "địa chỉ được chọn"
+    DON_HANG ||--|{ CHI_TIET_DON : "gồm"
+    SAN_PHAM ||--o{ CHI_TIET_DON : "được mua / lưu snapshot"
+    GIU_HANG o|..o| CHI_TIET_DON : "chốt giữ hàng"
+    DON_HANG ||--|{ PHAN_GIAO_HANG : "tách theo người bán"
+    NGUOI_DUNG ||--o{ PHAN_GIAO_HANG : "người bán xử lý"
+    PHUONG_THUC_THANH_TOAN ||--o{ DON_HANG : "được chọn"
+    DON_HANG ||--o{ GIAO_DICH : "ghi nhận"
+    NGUOI_DUNG ||--o{ GIAO_DICH : "thực hiện"
+    PHUONG_THUC_THANH_TOAN ||--o{ GIAO_DICH : "sử dụng"
+    VOUCHER o|--o{ DON_HANG : "áp dụng tối đa một mã"
+    NGUOI_DUNG ||--o{ DANH_GIA_BAO_CAO : "gửi"
+    SAN_PHAM ||--o{ DANH_GIA_BAO_CAO : "nhận"
+    NGUOI_DUNG o|--o{ PHAN_HOI_HE_THONG : "gửi hoặc khách vãng lai"
+    NGUOI_DUNG o|--o{ NHAT_KY : "liên quan"

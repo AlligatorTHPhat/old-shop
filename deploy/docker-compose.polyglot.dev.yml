@@ -1,0 +1,10 @@
+# Source mounts for local validation with existing dependency images; omit for packaged deployment.
+services:
+  backend:
+    volumes:
+      - ../backend:/app:ro
+      - ../database:/opt/database:ro
+  worker:
+    volumes:
+      - ../backend:/app:ro
+      - ../database:/opt/database:ro

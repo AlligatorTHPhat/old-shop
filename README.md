@@ -6,6 +6,17 @@ admins manage staff, vouchers and feedback. Each checkout is risk-scored before 
 
 **Hướng dẫn cài và chạy đầy đủ:** [Cấu hình env, tạo DB/seed, MinIO, ETL và chạy ứng dụng](docs/HUONG_DAN_CAU_HINH_VA_CHAY_HE_THONG.md).
 
+**Target bucket polyglot tích hợp (27/11/2026):** [runbook](docs/runbooks/polyglot.md)
+và [hợp đồng seeding](database/seeding/README.md). Overlay `deploy/docker-compose.polyglot.yml`
+ghép core/site, MongoDB, MinIO, Neo4j và FDW theo bucket v2; frontend riêng ở `localhost:57700`.
+Target này giữ image/volume và credential riêng để kiểm chứng trước cutover. Các stack 58080/57600
+bên dưới vẫn là môi trường legacy/đối chiếu; chưa chuyển dữ liệu hoặc traffic của chúng.
+
+**Sơ đồ source hiện tại:** [ERD khái niệm, use case, DFD mức 0–1–2 và kiến trúc tổng quát](docs/diagram/polyglot/README.md)
+(có ảnh PNG, vector SVG và nguồn Mermaid chỉnh sửa được).
+
+**Chạy và kiểm thử hệ hợp nhất:** [Cấu hình, seeding, khởi động, 22 bài manual test và JSON báo cáo](docs/HUONG_DAN_CAU_HINH_SEEDING_VA_KIEM_THU_THONG_NHAT.md).
+
 **Stack:** FastAPI · SQLAlchemy · PostgreSQL (SQL-first schema, PL/pgSQL) · MongoDB · MinIO · Angular 21 · PayPal Orders API ·
 scikit-learn · Google Apps Script · Docker · Caddy · Nginx · Prometheus · Grafana · Loki/Promtail ⇄ ELK ·
 GitHub Actions · SonarCloud

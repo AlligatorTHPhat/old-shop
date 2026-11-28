@@ -1,4 +1,5 @@
-FROM oldshop-bucket-backend:local
+ARG BUCKET_BACKEND_IMAGE=oldshop-bucket-backend:local
+FROM ${BUCKET_BACKEND_IMAGE}
 USER root
 COPY backend/requirements-dev.lock /tmp/bucket-requirements-dev.lock
 RUN pip install --no-cache-dir --only-binary :all: --require-hashes -r /tmp/bucket-requirements-dev.lock

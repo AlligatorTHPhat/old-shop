@@ -15,6 +15,12 @@ from app.services.allocation import AllocationError, Allocator, site_identifier,
 _pools = []
 
 
+@lru_cache(maxsize=1)
+def core_identity():
+    with transaction() as connection:
+        return one(connection, "SELECT instance_id FROM bucket_installation")["instance_id"]
+
+
 def site_urls() -> dict[str, str]:
     values = json.loads(settings.BUCKET_SITE_URLS)
     if not isinstance(values, dict) or not values:
@@ -53,6 +59,13 @@ def transaction(site: str | None = None, route=None, maintenance=False):
             cursor.execute("SET LOCAL lock_timeout='5s'")
             if maintenance:
                 cursor.execute("SET LOCAL oldshop.maintenance='on'")
+            if site is not None:
+                cursor.execute("SELECT site_id,dataset_id,contract_digest,core_instance_id FROM bucket_installation")
+                identity = cursor.fetchone()
+                from app.services.allocation import load_contract
+
+                if identity != (site, settings.BUCKET_DATASET, load_contract().digest(), core_identity()):
+                    raise AllocationError("Owner installation identity mismatch")
             if route is not None:
                 cursor.execute("SELECT set_config('oldshop.ownership_epoch',%s,true)", (str(route.ownership_epoch),))
                 cursor.execute(
@@ -112,3 +125,4 @@ def shutdown():
         existing.closeall()
     _pools.clear()
     pool.cache_clear()
+    core_identity.cache_clear()

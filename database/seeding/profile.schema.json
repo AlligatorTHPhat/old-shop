@@ -1,0 +1,101 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 2,
+      "title": "Version",
+      "type": "integer"
+    },
+    "dataset_id": {
+      "pattern": "^[a-z][a-z0-9-]{0,63}$",
+      "title": "Dataset Id",
+      "type": "string"
+    },
+    "random_seed": {
+      "title": "Random Seed",
+      "type": "integer"
+    },
+    "reference_time": {
+      "format": "date-time",
+      "title": "Reference Time",
+      "type": "string"
+    },
+    "users": {
+      "maximum": 10000,
+      "minimum": 4,
+      "title": "Users",
+      "type": "integer"
+    },
+    "sellers": {
+      "minimum": 2,
+      "title": "Sellers",
+      "type": "integer"
+    },
+    "products": {
+      "maximum": 100000,
+      "minimum": 16,
+      "title": "Products",
+      "type": "integer"
+    },
+    "orders": {
+      "maximum": 100000,
+      "minimum": 0,
+      "title": "Orders",
+      "type": "integer"
+    },
+    "recipe": {
+      "default": "legacy-v2",
+      "enum": [
+        "legacy-v2",
+        "polyglot-v1"
+      ],
+      "title": "Recipe",
+      "type": "string"
+    },
+    "asset_manifest": {
+      "anyOf": [
+        {
+          "pattern": "^[a-z][a-z0-9-]*\\.json$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Asset Manifest"
+    },
+    "images_per_product": {
+      "default": 2,
+      "maximum": 20,
+      "minimum": 1,
+      "title": "Images Per Product",
+      "type": "integer"
+    },
+    "videos": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Videos",
+      "type": "integer"
+    },
+    "max_scale": {
+      "default": 100,
+      "maximum": 100,
+      "minimum": 1,
+      "title": "Max Scale",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "version",
+    "dataset_id",
+    "random_seed",
+    "reference_time",
+    "users",
+    "sellers",
+    "products",
+    "orders"
+  ],
+  "title": "SeedProfile",
+  "type": "object"
+}

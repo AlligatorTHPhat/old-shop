@@ -1,0 +1,15 @@
+{
+  "version": 2,
+  "dataset_id": "contract-polyglot",
+  "random_seed": 27112026,
+  "reference_time": "2026-11-27T00:00:00+00:00",
+  "users": 12,
+  "sellers": 6,
+  "products": 24,
+  "orders": 12,
+  "recipe": "polyglot-v1",
+  "asset_manifest": "polyglot-v1.json",
+  "images_per_product": 2,
+  "videos": 4,
+  "max_scale": 1
+}

@@ -51,7 +51,7 @@ def label(value):
 def video_url(value):
     if not value:
         return None
-    if re.fullmatch(r"/media/videos/products/(?:\d+/[a-f0-9]{32}|seed/product-demo)\.mp4", value):
+    if re.fullmatch(r"/media/videos/products/(?:\d+/[a-f0-9]{32}|seed/(?:product-demo|[a-f0-9]{32}))\.mp4", value):
         return value
     try:
         parts = urlsplit(value)

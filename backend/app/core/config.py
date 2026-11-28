@@ -45,6 +45,7 @@ class Settings(BaseSettings):
     NEO4J_USER: str = "neo4j"
     NEO4J_PASSWORD: str = ""
     GRAPH_TIMEOUT_SECONDS: int = 5
+    BUCKET_WORKER_MAX_AGE_SECONDS: int = 120
 
     # Day 2 infrastructure contracts; clients/read routing are implemented on Days 3-6.
     PG_REPLICA_URL: str = ""

@@ -131,6 +131,29 @@ def create_app() -> FastAPI:
             status_code=200 if available else 503, content={"status": "ok" if available else "unavailable", **checks}
         )
 
+    @app.get("/health/capabilities", tags=["system"])
+    def capabilities():
+        """Optional capabilities are reported separately from commerce readiness."""
+        result = {"graph": {"status": "disabled"}, "worker": {"status": "disabled"}}
+        if settings.BUCKET_MODE:
+            from app.buckets.maintenance import health
+            from app.services import neo4j
+
+            try:
+                result["worker"] = health()
+            except Exception:
+                result["worker"] = {"status": "down"}
+            if settings.GRAPH_ENABLED:
+                try:
+                    neo4j.driver().verify_connectivity()
+                    result["graph"] = {"status": "up" if neo4j.ready() else "rebuilding"}
+                except Exception:
+                    result["graph"] = {"status": "down"}
+        return {
+            "status": "degraded" if any(r["status"] not in ("up", "disabled") for r in result.values()) else "ok",
+            **result,
+        }
+
     app.include_router(api_router, prefix=settings.API_V1_STR)
 
     ensure_media_dirs()

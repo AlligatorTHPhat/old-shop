@@ -62,7 +62,11 @@ def test_global_api_and_identity(client):
     assert response.status_code == 200, response.text
     products = response.json()
     assert len({product["product_id"] for product in products}) == len(products)
-    assert len(products) > 800
+    with transaction() as core:
+        plan = one(core, "SELECT plan FROM seed_runs WHERE dataset_id=%s", (settings.BUCKET_DATASET,))["plan"]
+    baseline = generate(plan["profile"], plan["scale"])
+    public_seed_count = sum(p["status"] == 1 and not p["is_deleted"] for p in baseline["products"])
+    assert len(products) >= min(public_seed_count, 1000)
     assert client.get(f"/api/v1/products/{products[0]['product_id']}").status_code == 200
     assert client.get("/api/v1/products/seller/my-products", headers=login(client, 3)).status_code == 200
 

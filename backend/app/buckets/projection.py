@@ -1,43 +1,17 @@
 """Multi-source delivery with independent Mongo/graph ACKs and Mongo-owned revisions."""
 
-from datetime import UTC, datetime
-
 from app.buckets import catalogue
 from app.buckets.db import execute, one, pool, rows, transaction
 from app.core.config import settings
-from app.schemas.documents import ProductDetails
 from app.services import neo4j
 from app.services.mongo import get_database
 from etl.load import pg_fields
 
 
 def mongo_product(product: dict):
-    data = ProductDetails.model_validate(
-        {
-            "_id": f"product:{product['product_id']}",
-            "product_id": product["product_id"],
-            "category_id": product["category_id"],
-            "description": product["description"],
-            "video_url": product.get("video_url"),
-            "weight_grams": product.get("weight_grams"),
-            "dimensions_raw": product.get("dimensions"),
-            "deleted": product["is_deleted"],
-            "images": [
-                dict(
-                    bucket="product-images",
-                    key=image["image_url"].removeprefix("/media/"),
-                    image_id=image["image_id"],
-                    display_order=image["display_order"],
-                    is_primary=image["is_primary"],
-                    content_type=image.get("content_type"),
-                    size=image.get("size_bytes"),
-                )
-                for image in product["product_images"]
-            ],
-            "updated_at": (product.get("updated_at") or product["created_at"]).replace(tzinfo=UTC),
-            "etl": {"synced_at": datetime.now(UTC)},
-        }
-    ).model_dump(by_alias=True)
+    from app.buckets.documents import product_document
+
+    data = product_document(product)
     from etl.pipelines.documents import OWNED
 
     defaults = {key: data[key] for key in OWNED["product_details"]}
@@ -98,7 +72,20 @@ def backfill(graph=True):
     from scripts.init_mongo import initialize
 
     initialize()
-    get_database().product_details.create_index("graph_pending_revision", name="graph_metadata_pending")
+    from app.services.index_config import DATABASE_DIR, load_catalog
+    from app.services.index_mongo import apply_mongo
+
+    apply_mongo(get_database(), load_catalog(DATABASE_DIR / "indexing/bucket.json"), record=False)
+    from app.buckets.maintenance import sources
+
+    boundaries = {}
+    for source in sources():
+        with transaction(source) as connection:
+            boundaries[source] = one(connection, "SELECT coalesce(max(event_id),0) AS boundary FROM app_event")[
+                "boundary"
+            ]
+    with transaction() as core:
+        core_boundary = one(core, "SELECT coalesce(max(event_id),0) AS boundary FROM etl_outbox")["boundary"]
     if graph:
         neo4j.initialize()
     with transaction() as core:
@@ -118,6 +105,11 @@ def backfill(graph=True):
             document = get_database().product_details.find_one({"product_id": pid})
             if not neo4j.metadata(product, document):
                 raise ValueError("Graph image membership differs during backfill")
+            revision = document["metadata_revision"]
+            get_database().product_details.update_one(
+                {"_id": document["_id"], "metadata_revision": revision, "graph_pending_revision": revision},
+                {"$set": {"graph_pending_revision": None}},
+            )
     if graph:
         for order in orders:
             with transaction() as core:
@@ -126,10 +118,37 @@ def backfill(graph=True):
         for review in reviews:
             neo4j.review(review)
         metadata_pending(max(len(ids), 1))
-    return {"products": len(ids), "orders": len(orders), "reviews": len(reviews), "graph": graph}
+    from app.buckets.documents import core_backfill
+
+    read_models = core_backfill()
+    for source, boundary in boundaries.items():
+        with transaction(source) as connection:
+            execute(
+                connection,
+                "UPDATE app_delivery SET status='done',error_code=NULL WHERE event_id<=%s AND target=ANY(%s)",
+                (boundary, ["mongo", "graph"] if graph else ["mongo"]),
+            )
+    with transaction() as core:
+        execute(
+            core,
+            (
+                "UPDATE etl_outbox SET status='done',processed_at=now(),last_error_code=NULL WHERE "
+                "event_id<=%s AND entity_type<>'product'"
+            ),
+            (core_boundary,),
+        )
+    return {
+        "products": len(ids),
+        "orders": len(orders),
+        "reviews": len(reviews),
+        "graph": graph,
+        "read_models": read_models,
+    }
 
 
 def process_event(source: str | None, entity: str, entity_id: int, target: str):
+    if entity not in {"category", "user", "product", "order", "review"} or target not in {"mongo", "graph"}:
+        raise ValueError("Unsupported projection delivery")
     if entity in ("category", "user"):
         if entity == "user":
             with transaction() as core:
@@ -153,17 +172,29 @@ def process_event(source: str | None, entity: str, entity_id: int, target: str):
             if error.status_code != 404:
                 raise
             if target == "mongo":
-                get_database().product_details.update_one({"product_id": entity_id}, {"$set": {"deleted": True}})
+                get_database().product_details.update_one(
+                    {"product_id": entity_id}, {"$set": {"deleted": True, "graph_pending_revision": None}}
+                )
             else:
                 neo4j.tombstone(entity_id)
             return
         if target == "mongo":
             mongo_product(product)
+            from app.buckets.documents import mongo_entity
+
+            with transaction() as core:
+                order_ids = rows(core, "SELECT DISTINCT order_id FROM order_detail WHERE product_id=%s", (entity_id,))
+            for row in order_ids:
+                mongo_entity("order", {"id": row["order_id"]})
         else:
             neo4j.catalogue(product)
             document = get_database().product_details.find_one({"product_id": entity_id})
             if document:
                 neo4j.metadata(product, document)
+    elif target == "mongo" and entity in ("order", "review"):
+        from app.buckets.documents import mongo_entity
+
+        mongo_entity(entity, {"id": entity_id})
     elif target == "graph":
         with transaction() as core:
             if entity == "order":
@@ -171,10 +202,14 @@ def process_event(source: str | None, entity: str, entity_id: int, target: str):
                 items = rows(core, "SELECT * FROM order_detail WHERE order_id=%s", (entity_id,))
                 if row:
                     neo4j.order(row, items)
+                else:
+                    neo4j.remove("Order", "order", entity_id)
             elif entity == "review":
                 row = one(core, "SELECT * FROM review WHERE review_id=%s", (entity_id,))
                 if row:
                     neo4j.review(row)
+                else:
+                    neo4j.remove("Review", "review", entity_id)
 
 
 def incremental(batch_size=100):
@@ -188,11 +223,18 @@ def incremental(batch_size=100):
         lock.commit()
         with transaction() as core:
             sources = [None] + [row["site_id"] for row in rows(core, "SELECT site_id FROM site_registry WHERE active")]
+        graph_available = settings.GRAPH_ENABLED and neo4j.ready()
+        if graph_available:
+            try:
+                neo4j.driver().verify_connectivity()
+            except Exception:
+                graph_available = False
+                failures += 1
         for source in sources:
             if source is not None and source not in site_urls():
                 raise ValueError("Registered site has no configured DSN")
             for target in ["mongo", "graph"] if settings.GRAPH_ENABLED else ["mongo"]:
-                if target == "graph" and not neo4j.ready():
+                if target == "graph" and not graph_available:
                     continue
                 with transaction(source) as connection:
                     groups = rows(
@@ -226,13 +268,22 @@ def incremental(batch_size=100):
                                 (type(error).__name__, target, group["entity"], group["entity_id"], group["boundary"]),
                             )
                         failures += 1
-        if settings.GRAPH_ENABLED and neo4j.ready():
-            metadata_pending(batch_size)
+        if graph_available:
+            try:
+                metadata_pending(batch_size)
+            except Exception:
+                failures += 1
         from app.buckets.commerce import expire_reservations, recover
 
         recover()
         expire_reservations()
-        return {"done": count, "failed": failures}
+        from app.buckets.documents import core_incremental
+        from app.buckets.maintenance import cleanup, heartbeat
+
+        core_result = core_incremental(batch_size)
+        cleanup_result = cleanup(batch_size)
+        heartbeat()
+        return {"done": count, "failed": failures, "core_mongo": core_result, "cleanup": cleanup_result}
     finally:
         lock.rollback()
         execute(lock, "SELECT pg_advisory_unlock(7363196021)")
@@ -252,6 +303,17 @@ def status():
     result["metadata_pending"] = get_database().product_details.count_documents(
         {"graph_pending_revision": {"$ne": None}}
     )
+    from app.buckets.maintenance import health
+
+    result["worker"] = health()
+    with transaction() as core:
+        result["core_mongo"] = rows(
+            core,
+            (
+                "SELECT status,count(*) AS count,extract(epoch FROM now()-min(created_at))::float AS "
+                "oldest_seconds FROM etl_outbox WHERE entity_type<>'product' GROUP BY status"
+            ),
+        )
     return result
 
 

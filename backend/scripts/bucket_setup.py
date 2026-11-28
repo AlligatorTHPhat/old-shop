@@ -20,9 +20,20 @@ def extensions(connection, kind):
                 "007_import.sql",
                 "008_graph_generation.sql",
                 "009_seed_manifest.sql",
+                "010_polyglot_core.sql",
+                "012_media_video.sql",
+                "013_installation_binding.sql",
+                "015_index_release.sql",
             ]
             if kind == "core"
-            else ["004_runtime.sql"]
+            else [
+                "004_runtime.sql",
+                "011_polyglot_site.sql",
+                "012_media_video.sql",
+                "013_installation_binding.sql",
+                "014_reporting_identity.sql",
+                "015_index_release.sql",
+            ]
         ):
             content = (DATABASE / "distributed/bucket" / name).read_text()
             digest = hashlib.sha256(content.encode()).hexdigest()
@@ -41,6 +52,9 @@ def setup(sites=("A", "B")):
     try:
         initialize(connection, "core", settings.BUCKET_DATASET)
         extensions(connection, "core")
+        with connection, connection.cursor() as cursor:
+            cursor.execute("UPDATE bucket_installation SET core_instance_id=instance_id RETURNING instance_id")
+            core_instance = cursor.fetchone()[0]
     finally:
         connection.close()
     for site_id in sites:
@@ -48,6 +62,14 @@ def setup(sites=("A", "B")):
         try:
             initialize(connection, "site", settings.BUCKET_DATASET, site_id)
             extensions(connection, "site")
+            with connection, connection.cursor() as cursor:
+                cursor.execute(
+                    "UPDATE bucket_installation SET core_instance_id=%s "
+                    "WHERE core_instance_id IS NULL OR core_instance_id=%s",
+                    (core_instance, core_instance),
+                )
+                if cursor.rowcount != 1:
+                    raise ValueError("Site belongs to another core installation")
         finally:
             connection.close()
     with transaction() as core:

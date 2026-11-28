@@ -1,0 +1,238 @@
+{
+  "version": 1,
+  "images": [
+    {
+      "source": "03_seeds/media/products/prod_10_1_oldfridge.jpg",
+      "content_type": "image/jpeg",
+      "size_bytes": 127147,
+      "sha256": "c8088198b06a6ec27eac96a455fee52c371f8f5e5e15b2a09dadf58fc2d1097d",
+      "provenance": "Repository legacy demo asset; original author/license not documented"
+    },
+    {
+      "source": "03_seeds/media/products/prod_10_2_oldfridge.jpg",
+      "content_type": "image/jpeg",
+      "size_bytes": 127147,
+      "sha256": "c8088198b06a6ec27eac96a455fee52c371f8f5e5e15b2a09dadf58fc2d1097d",
+      "provenance": "Repository legacy demo asset; original author/license not documented"
+    },
+    {
+      "source": "03_seeds/media/products/prod_11_1_oldspeakerset.jpg",
+      "content_type": "image/jpeg",
+      "size_bytes": 513628,
+      "sha256": "f960bde11e051185f0ac0fb2e125d3bfe8825006ffc4b4128f0e8947f877a40e",
+      "provenance": "Repository legacy demo asset; original author/license not documented"
+    },
+    {
+      "source": "03_seeds/media/products/prod_11_2_oldspeakerset.jpg",
+      "content_type": "image/jpeg",
+      "size_bytes": 513628,
+      "sha256": "f960bde11e051185f0ac0fb2e125d3bfe8825006ffc4b4128f0e8947f877a40e",
+      "provenance": "Repository legacy demo asset; original author/license not documented"
+    },
+    {
+      "source": "03_seeds/media/products/prod_12_1_oldcamera.jpg",
+      "content_type": "image/jpeg",
+      "size_bytes": 29095,
+      "sha256": "66303bc2aebfbbde2632f7e8e8d1a10850ed8c7f601201440d55ea5e1bceb338",
+      "provenance": "Repository legacy demo asset; original author/license not documented"
+    },
+    {
+      "source": "03_seeds/media/products/prod_12_2_oldcamera.jpg",
+      "content_type": "image/jpeg",
+      "size_bytes": 29095,
+      "sha256": "66303bc2aebfbbde2632f7e8e8d1a10850ed8c7f601201440d55ea5e1bceb338",
+      "provenance": "Repository legacy demo asset; original author/license not documented"
+    },
+    {
+      "source": "03_seeds/media/products/prod_13_1_oldshirt.jpg",
+      "content_type": "image/jpeg",
+      "size_bytes": 21764,
+      "sha256": "01b1ceffd4a531f770ada76d11ef35ccb0d3b5c4adb3f24a3d04ac258aa8456a",
+      "provenance": "Repository legacy demo asset; original author/license not documented"
+    },
+    {
+      "source": "03_seeds/media/products/prod_13_2_oldshirt.jpg",
+      "content_type": "image/jpeg",
+      "size_bytes": 21764,
+      "sha256": "01b1ceffd4a531f770ada76d11ef35ccb0d3b5c4adb3f24a3d04ac258aa8456a",
+      "provenance": "Repository legacy demo asset; original author/license not documented"
+    },
+    {
+      "source": "03_seeds/media/products/prod_14_1_oldlamb.jpg",
+      "content_type": "image/jpeg",
+      "size_bytes": 20601,
+      "sha256": "4a6ddf14490442b688cb31aa5553fbeff813779b9244895204c53bcf923ad67a",
+      "provenance": "Repository legacy demo asset; original author/license not documented"
+    },
+    {
+      "source": "03_seeds/media/products/prod_14_2_oldlamb.jpg",
+      "content_type": "image/jpeg",
+      "size_bytes": 20601,
+      "sha256": "4a6ddf14490442b688cb31aa5553fbeff813779b9244895204c53bcf923ad67a",
+      "provenance": "Repository legacy demo asset; original author/license not documented"
+    },
+    {
+      "source": "03_seeds/media/products/prod_15_1_oldshoes.jpg",
+      "content_type": "image/jpeg",
+      "size_bytes": 35305,
+      "sha256": "5df64a54d1a31ce4107436fe0ac85fd29f7c106b54dabdb5c4c19bc6bf373e86",
+      "provenance": "Repository legacy demo asset; original author/license not documented"
+    },
+    {
+      "source": "03_seeds/media/products/prod_15_2_oldshoes.jpg",
+      "content_type": "image/jpeg",
+      "size_bytes": 35305,
+      "sha256": "5df64a54d1a31ce4107436fe0ac85fd29f7c106b54dabdb5c4c19bc6bf373e86",
+      "provenance": "Repository legacy demo asset; original author/license not documented"
+    },
+    {
+      "source": "03_seeds/media/products/prod_16_1_olddrone.jpg",
+      "content_type": "image/jpeg",
+      "size_bytes": 21340,
+      "sha256": "1024edb958a2efe94c0dfd0684a623965d5a5908374b57898bd8db552d64436b",
+      "provenance": "Repository legacy demo asset; original author/license not documented"
+    },
+    {
+      "source": "03_seeds/media/products/prod_16_2_olddrone.jpg",
+      "content_type": "image/jpeg",
+      "size_bytes": 21340,
+      "sha256": "1024edb958a2efe94c0dfd0684a623965d5a5908374b57898bd8db552d64436b",
+      "provenance": "Repository legacy demo asset; original author/license not documented"
+    },
+    {
+      "source": "03_seeds/media/products/prod_1_1_laptop.jpg",
+      "content_type": "image/jpeg",
+      "size_bytes": 188961,
+      "sha256": "6719f29d50797e1b8eae18de36fd3a4bcbb26e3fb911ac1d83493877b7d54f52",
+      "provenance": "Repository legacy demo asset; original author/license not documented"
+    },
+    {
+      "source": "03_seeds/media/products/prod_1_2_laptop.jpg",
+      "content_type": "image/jpeg",
+      "size_bytes": 188961,
+      "sha256": "6719f29d50797e1b8eae18de36fd3a4bcbb26e3fb911ac1d83493877b7d54f52",
+      "provenance": "Repository legacy demo asset; original author/license not documented"
+    },
+    {
+      "source": "03_seeds/media/products/prod_2_1_phone.jpg",
+      "content_type": "image/jpeg",
+      "size_bytes": 290462,
+      "sha256": "2ffd69363df6d6c70d6c0022af95df88e85ae2035374fc9ef82498d542d77296",
+      "provenance": "Repository legacy demo asset; original author/license not documented"
+    },
+    {
+      "source": "03_seeds/media/products/prod_2_2_phone.jpg",
+      "content_type": "image/jpeg",
+      "size_bytes": 290462,
+      "sha256": "2ffd69363df6d6c70d6c0022af95df88e85ae2035374fc9ef82498d542d77296",
+      "provenance": "Repository legacy demo asset; original author/license not documented"
+    },
+    {
+      "source": "03_seeds/media/products/prod_3_1_headphone.jpg",
+      "content_type": "image/jpeg",
+      "size_bytes": 75982,
+      "sha256": "04915e43d66f21f5b241662fb33c9b3f4a89f176ac9301d7b5e14c8768450971",
+      "provenance": "Repository legacy demo asset; original author/license not documented"
+    },
+    {
+      "source": "03_seeds/media/products/prod_3_2_headphone.jpg",
+      "content_type": "image/jpeg",
+      "size_bytes": 75982,
+      "sha256": "04915e43d66f21f5b241662fb33c9b3f4a89f176ac9301d7b5e14c8768450971",
+      "provenance": "Repository legacy demo asset; original author/license not documented"
+    },
+    {
+      "source": "03_seeds/media/products/prod_4_1_coat.jpg",
+      "content_type": "image/jpeg",
+      "size_bytes": 22630,
+      "sha256": "190e455b90138e0df9d53fbe828add295247cf6a6b2cb7ed6b94c0cefcd481b6",
+      "provenance": "Repository legacy demo asset; original author/license not documented"
+    },
+    {
+      "source": "03_seeds/media/products/prod_4_2_coat.jpg",
+      "content_type": "image/jpeg",
+      "size_bytes": 22630,
+      "sha256": "190e455b90138e0df9d53fbe828add295247cf6a6b2cb7ed6b94c0cefcd481b6",
+      "provenance": "Repository legacy demo asset; original author/license not documented"
+    },
+    {
+      "source": "03_seeds/media/products/prod_5_1_crimeandpunishmentbook.jpg",
+      "content_type": "image/jpeg",
+      "size_bytes": 15905,
+      "sha256": "0147d22456932bc1798fbac531147ae98b45fa94c52655e03929b1c2bbf0cc79",
+      "provenance": "Repository legacy demo asset; original author/license not documented"
+    },
+    {
+      "source": "03_seeds/media/products/prod_5_2_crimeandpunishmentbook.jpg",
+      "content_type": "image/jpeg",
+      "size_bytes": 15905,
+      "sha256": "0147d22456932bc1798fbac531147ae98b45fa94c52655e03929b1c2bbf0cc79",
+      "provenance": "Repository legacy demo asset; original author/license not documented"
+    },
+    {
+      "source": "03_seeds/media/products/prod_6_1_electricstove.jpg",
+      "content_type": "image/jpeg",
+      "size_bytes": 54356,
+      "sha256": "fe360e9365d688c945665a2494ab686240e4df011ecb80c2d07da7f5b588fdea",
+      "provenance": "Repository legacy demo asset; original author/license not documented"
+    },
+    {
+      "source": "03_seeds/media/products/prod_6_2_electricstove.jpg",
+      "content_type": "image/jpeg",
+      "size_bytes": 54356,
+      "sha256": "fe360e9365d688c945665a2494ab686240e4df011ecb80c2d07da7f5b588fdea",
+      "provenance": "Repository legacy demo asset; original author/license not documented"
+    },
+    {
+      "source": "03_seeds/media/products/prod_7_1_fishtank.jpg",
+      "content_type": "image/jpeg",
+      "size_bytes": 405178,
+      "sha256": "06fc19b0b6befe2fc48ba5f898e88067708f5d2a712478e3796ae206495cdbef",
+      "provenance": "Repository legacy demo asset; original author/license not documented"
+    },
+    {
+      "source": "03_seeds/media/products/prod_7_2_fishtank.jpg",
+      "content_type": "image/jpeg",
+      "size_bytes": 405178,
+      "sha256": "06fc19b0b6befe2fc48ba5f898e88067708f5d2a712478e3796ae206495cdbef",
+      "provenance": "Repository legacy demo asset; original author/license not documented"
+    },
+    {
+      "source": "03_seeds/media/products/prod_8_1_oldsneakers.jpg",
+      "content_type": "image/jpeg",
+      "size_bytes": 287437,
+      "sha256": "b825dc556d0d7f16d8b11c5a60bb928a847ee627169facb91366db38e9e89303",
+      "provenance": "Repository legacy demo asset; original author/license not documented"
+    },
+    {
+      "source": "03_seeds/media/products/prod_8_2_oldsneakers.jpg",
+      "content_type": "image/jpeg",
+      "size_bytes": 287437,
+      "sha256": "b825dc556d0d7f16d8b11c5a60bb928a847ee627169facb91366db38e9e89303",
+      "provenance": "Repository legacy demo asset; original author/license not documented"
+    },
+    {
+      "source": "03_seeds/media/products/prod_9_1_oldsofaset.jpg",
+      "content_type": "image/jpeg",
+      "size_bytes": 327707,
+      "sha256": "60d9e8c968ab84640a4df2dec114ac7ed94056928098659662df66e29503f810",
+      "provenance": "Repository legacy demo asset; original author/license not documented"
+    },
+    {
+      "source": "03_seeds/media/products/prod_9_2_oldsofaset.jpg",
+      "content_type": "image/jpeg",
+      "size_bytes": 327707,
+      "sha256": "60d9e8c968ab84640a4df2dec114ac7ed94056928098659662df66e29503f810",
+      "provenance": "Repository legacy demo asset; original author/license not documented"
+    }
+  ],
+  "videos": [
+    {
+      "source": "03_seeds/assets/videos/Building_Windows_Apps.mp4",
+      "content_type": "video/mp4",
+      "size_bytes": 27419778,
+      "sha256": "bbc67687c3a6245cb6034ea4a892caeced33bc9695ed4d678a1ae454db973e2a",
+      "provenance": "Repository legacy demo video; original author/license not documented"
+    }
+  ]
+}

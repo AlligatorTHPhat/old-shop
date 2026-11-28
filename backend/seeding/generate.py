@@ -1,19 +1,14 @@
 import hashlib
-import json
-import os
 import random
 from datetime import datetime, timedelta
-from pathlib import Path
 
 from app.services.allocation import canonical
-
-DATABASE = Path(os.getenv("DATABASE_SRC", Path(__file__).resolve().parents[2] / "database"))
+from seeding.config import DATABASE, load_profile
+from seeding.config import assets as load_assets
 
 
 def generate(profile: str, scale: int = 1) -> dict:
-    if profile not in {"demo-v2", "contract-small", "benchmark-v2"} or type(scale) is not int or not 1 <= scale <= 100:
-        raise ValueError("Unknown dataset or invalid scale")
-    config = json.loads((DATABASE / f"seeding/datasets/{profile}.json").read_text())
+    config, recipe = load_profile(profile, scale)
     now = datetime.fromisoformat(config["reference_time"])
     rng = random.Random(config["random_seed"])
     data = {
@@ -35,8 +30,14 @@ def generate(profile: str, scale: int = 1) -> dict:
     ):
         data["categories"].append(dict(category_id=i, name=name, parent_id=1 if i == 2 else None))
     assets = sorted((DATABASE / "03_seeds/media/products").glob("*.jpg"))
+    manifest, asset_digest = load_assets(recipe) if recipe.recipe == "polyglot-v1" else (None, None)
+    if manifest:
+        assets = [DATABASE / entry["source"] for entry in manifest["images"]]
     if not assets:
         raise ValueError("Seed image assets missing")
+    alpha_image = 9 if manifest is None else recipe.images_per_product * 4 + 1
+    if alpha_image % 11 == 0:
+        alpha_image += 1
     for index in range(config["products"] * scale):
         pid = index + 1
         seller = 3 + index % config["sellers"]
@@ -58,9 +59,9 @@ def generate(profile: str, scale: int = 1) -> dict:
                 reject_reason="Dữ liệu minh họa từ chối" if state == 2 else None,
             )
         )
-        for angle in range(2):
-            image_id = 2 * index + angle + 1
-            asset = assets[(2 * index + angle) % len(assets)]
+        for angle in range(recipe.images_per_product):
+            image_id = recipe.images_per_product * index + angle + 1
+            asset = assets[(recipe.images_per_product * index + angle) % len(assets)]
             data["images"].append(
                 dict(
                     image_id=image_id,
@@ -68,9 +69,13 @@ def generate(profile: str, scale: int = 1) -> dict:
                     image_url=f"/media/products/bucket-seed/{asset.name}",
                     display_order=angle,
                     is_primary=angle == 0,
-                    content_type="image/jpeg",
+                    content_type=manifest["images"][(recipe.images_per_product * index + angle) % len(assets)][
+                        "content_type"
+                    ]
+                    if manifest
+                    else "image/jpeg",
                     size_bytes=asset.stat().st_size,
-                    asset=asset.name,
+                    asset=str(asset.relative_to(DATABASE)) if manifest else asset.name,
                     sha256=hashlib.sha256(asset.read_bytes()).hexdigest(),
                 )
             )
@@ -80,7 +85,9 @@ def generate(profile: str, scale: int = 1) -> dict:
                         image_id=image_id,
                         product_id=pid,
                         caption=f"Ảnh tư liệu số {image_id}",
-                        description="Nhãn tra cứu: alphaonly." if image_id == 9 else "Ảnh minh họa từ bộ dữ liệu mẫu.",
+                        description="Nhãn tra cứu: alphaonly."
+                        if image_id == alpha_image
+                        else "Ảnh minh họa từ bộ dữ liệu mẫu.",
                     )
                 )
     eligible = [product for product in data["products"] if product["status"] == 1 and not product["is_deleted"]]
@@ -131,6 +138,15 @@ def generate(profile: str, scale: int = 1) -> dict:
                         is_verified_purchase=True,
                     )
                 )
+    if manifest:
+        data["videos"] = []
+        for index, product in enumerate(data["products"][: recipe.videos * scale]):
+            entry = manifest["videos"][index % len(manifest["videos"])]
+            product["video_url"] = f"/media/videos/products/seed/{entry['sha256'][:32]}.mp4"
+            product["dimensions"] = "20 x 10 x 5 cm"
+            product["warranty_months"] = 3
+            data["videos"].append({**entry, "product_id": product["product_id"], "video_url": product["video_url"]})
+        data["provenance"] = {"recipe": recipe.recipe, "asset_manifest_sha256": asset_digest}
     data["config"] = config
     data["scale"] = scale
     data["digest"] = hashlib.sha256(canonical(data).encode()).hexdigest()

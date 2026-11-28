@@ -9,6 +9,7 @@ from decimal import Decimal
 
 from fastapi import APIRouter, Body, Depends, File, Form, Header, HTTPException, Query, UploadFile
 from pydantic import ValidationError
+from pymongo.errors import PyMongoError
 
 from app.api.deps import any_user, customer, get_current_moderator, get_current_user_optional
 from app.buckets import catalogue, commerce
@@ -178,6 +179,7 @@ async def create_product(
     user: User = Depends(customer),
 ):
     from app.services.product_video import normalize_video_link, save_video
+    from app.services.storage import image_metadata as media_metadata
     from app.services.storage import save_image
 
     if not files or len(files) > 20:
@@ -211,7 +213,7 @@ async def create_product(
     product = catalogue.create(user.user_id, data, commerce.operation_id(idempotency_key))
     if not product["product_images"]:
         urls = [await save_image(file, "products", f"prod_{product['product_id']}_{i}") for i, file in enumerate(files)]
-        catalogue.add_images(product["product_id"], urls)
+        catalogue.add_images(product["product_id"], urls, {url: media_metadata(url) for url in urls})
     if video_file and not product.get("video_url"):
         video = await save_video(video_file, product["product_id"])
         catalogue.update(product["product_id"], {"video_url": video})
@@ -636,6 +638,8 @@ def search_images(
             except HTTPException as error:
                 if error.status_code != 404:
                     raise
+            except PyMongoError as error:
+                raise HTTPException(503, "Kho metadata ảnh đang tạm thời không khả dụng.") from error
         if len(candidates) < 100 and len(items) < limit:
             exhausted = True
             break

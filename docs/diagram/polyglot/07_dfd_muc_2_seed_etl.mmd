@@ -1,0 +1,39 @@
+flowchart TB
+    E3["E3. Người vận hành"]
+    P51(["5.1 Validate profile + assets<br/>schema, counts, MIME, size, SHA-256"])
+    P52(["5.2 Generate dữ liệu xác định<br/>plan / fingerprint / provenance"])
+    P53(["5.3 Apply seed theo phase<br/>logical key → global ID<br/>route đúng bucket / owner"])
+    P54(["5.4 Upload media bất biến<br/>tái sử dụng key có checksum khớp"])
+    P55(["5.5 Project / backfill / incremental<br/>JSON contract chung; retry từng target"])
+    P56(["5.6 Verify / reconcile / vận hành<br/>index drift, FDW, health<br/>backup và kiểm chứng restore"])
+    D1[("D1. Core SQL<br/>seed_runs / seed_entities / IDs<br/>nghiệp vụ, outbox, delivery, heartbeat")]
+    D2[("D2. Owner SQL<br/>product / image / lease / outbox")]
+    D3[("D3. MongoDB<br/>product_details / orders / reviews<br/>system_logs / violation_logs / contact_messages")]
+    D4[("D4. MinIO<br/>ảnh / video / avatar theo object key")]
+    D5[("D5. Neo4j<br/>derived graph + full-text index")]
+    E3 -->|"Profile JSON + manifest + tệp ảnh/video"| P51
+    P51 -->|"Cấu hình và asset hợp lệ"| P52
+    P52 -->|"Plan, hash, counts dự kiến"| E3
+    P52 -->|"Dataset + plan có fingerprint"| P53
+    P53 <-->|"Ghi phase/run ID, bind IDs,<br/>tài khoản, đơn, review... / replay ledger"| D1
+    P53 <-->|"Sản phẩm / ảnh tại owner và tiến độ"| D2
+    P53 -->|"Danh sách asset + key đích"| P54
+    P54 <-->|"Stat / checksum / upload bytes"| D4
+    P54 -->|"Object refs đã kiểm chứng"| P53
+    P53 -->|"Yêu cầu project sau apply"| P55
+    D1 -->|"Core outbox / snapshot"| P55
+    D2 -->|"Site outbox / snapshot"| P55
+    D3 -->|"Metadata revision pending"| P55
+    P55 -->|"Upsert 6 read models;<br/>không ghi đè attributes/metadata sở hữu riêng"| D3
+    P55 -->|"Upsert / xóa / rebuild graph"| D5
+    P55 -->|"ACK / retry và heartbeat"| D1
+    P55 -->|"ACK / retry từng target"| D2
+    E3 -->|"Lệnh verify, index, FDW, backup/restore, move"| P56
+    P56 <-->|"Đối soát SQL; seed ledger; report views;<br/>cấu hình / dump / restore / mapping"| D1
+    P56 <-->|"Đối soát inventory / lease;<br/>dump / restore / di chuyển bucket"| D2
+    P56 <-->|"Validator, index, nội dung; backup/restore"| D3
+    P56 <-->|"Checksum, cleanup; backup/restore bytes"| D4
+    P56 <-->|"Index / graph consistency; rebuild generation"| D5
+    P56 -->|"Manifest / báo cáo / health / backup artifacts"| E3
+    classDef store fill:#e7f5ee,stroke:#278365,color:#14253c;
+    class D1,D2,D3,D4,D5 store;

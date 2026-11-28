@@ -1,0 +1,45 @@
+flowchart TB
+    E1["E1. Khách / thành viên mua-bán"]
+    E2["E2. Kiểm duyệt / quản trị"]
+    E3["E3. Người vận hành"]
+    E4["E4. PayPal"]
+    E5["E5. SMTP / hỗ trợ"]
+    P1(["1.0 Tài khoản<br/>và địa chỉ"])
+    P2(["2.0 Tin bán, media<br/>và tìm kiếm"])
+    P3(["3.0 Giỏ hàng, đặt hàng<br/>thanh toán, giao hàng"])
+    P4(["4.0 Kiểm duyệt, quản trị<br/>phản hồi và thống kê"])
+    P5(["5.0 Seed, đồng bộ<br/>vận hành và phục hồi"])
+    D1[("D1. PostgreSQL core<br/>tài khoản, danh mục, directory<br/>giỏ/đơn/giao dịch/review<br/>outbox, điều phối, seed ledger")]
+    D2[("D2. PostgreSQL owner sites<br/>sản phẩm, ảnh, bucket lease<br/>reservation, stock ledger, outbox")]
+    D3[("D3. MongoDB<br/>JSON mở rộng + 6 read models")]
+    D4[("D4. MinIO<br/>bytes ảnh / video / avatar")]
+    D5[("D5. Neo4j<br/>đồ thị suy diễn / full-text")]
+    E1 <-->|"Đăng nhập, hồ sơ, địa chỉ / kết quả"| P1
+    E1 <-->|"Tin, metadata, ảnh/video, truy vấn / kết quả"| P2
+    E1 <-->|"Giỏ, đơn, thanh toán, giao hàng / trạng thái"| P3
+    E1 <-->|"Đánh giá/báo cáo, liên hệ / kết quả"| P4
+    E2 <-->|"Quyết định, truy vấn / danh sách, số liệu"| P4
+    E3 <-->|"Profile/assets, lệnh / manifest, backup, kết quả"| P5
+    P1 <-->|"Tài khoản, liên hệ nhận hàng"| D1
+    P1 <-->|"Avatar"| D4
+    P1 <-->|"Yêu cầu / kết quả gửi email"| E5
+    P2 <-->|"Directory, quyền, danh mục"| D1
+    P2 <-->|"Tin bán, ảnh và outbox"| D2
+    P2 <-->|"Attributes, tags, metadata revision"| D3
+    P2 <-->|"Upload / đọc bytes, HEAD, Range"| D4
+    D5 -->|"Ứng viên tìm kiếm / gợi ý"| P2
+    P3 <-->|"Giỏ/đơn, idempotency, transaction"| D1
+    P3 <-->|"Giữ/chốt/hoàn tồn kho từng owner"| D2
+    P3 <-->|"Tạo/capture / kết quả PayPal"| E4
+    P4 <-->|"Review, tài khoản, voucher, feedback, log"| D1
+    P4 <-->|"Trạng thái duyệt, dữ liệu sản phẩm"| D2
+    P4 <-->|"Liên hệ / kết quả chuyển hỗ trợ"| E5
+    P5 <-->|"Core outbox, ACK, heartbeat, seed state"| D1
+    P5 <-->|"Site outbox, lease, inventory, seed state"| D2
+    P5 <-->|"Read models, metadata pending, kiểm chứng"| D3
+    P5 <-->|"Upload seed, cleanup, backup/restore"| D4
+    P5 <-->|"Projection / kiểm chứng / rebuild"| D5
+    classDef store fill:#e7f5ee,stroke:#278365,color:#14253c;
+    classDef actor fill:#fff4de,stroke:#b97619,color:#14253c;
+    class D1,D2,D3,D4,D5 store;
+    class E1,E2,E3,E4,E5 actor;

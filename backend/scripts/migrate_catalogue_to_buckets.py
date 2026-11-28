@@ -292,25 +292,16 @@ def finish_import(snapshot):
                 }
             },
         )
-    import shutil
-
-    for image in snapshot["data"]["product_image"]:
-        path = validate_path(image["image_url"].removeprefix("/media/"))
+    media_urls = {image["image_url"] for image in snapshot["data"]["product_image"]}
+    media_urls.update(product.get("video_url") for product in snapshot["data"]["product"])
+    media_urls.update(user.get("avatar_url") for user in snapshot["data"]["user_profile"])
+    for url in sorted(value for value in media_urls if value and value.startswith("/media/")):
+        path = validate_path(url.removeprefix("/media/"))
         if os.getenv("BUCKET_LEGACY_MEDIA_DIR"):
             source = Path(os.environ["BUCKET_LEGACY_MEDIA_DIR"]) / path
             if not source.is_file():
                 raise ValueError("Source media missing; import remains pending")
-            if settings.STORAGE_BACKEND == "local":
-                target = settings.MEDIA_DIR / path
-                if target.exists() and target.read_bytes() != source.read_bytes():
-                    raise ValueError("Target media key differs; refusing overwrite")
-                target.parent.mkdir(parents=True, exist_ok=True)
-                if not target.exists():
-                    shutil.copyfile(source, target)
-            else:
-                # Shared MinIO references should already be present and readable.
-                if get_storage().response(path, head=True).status_code != 200:
-                    raise ValueError("Target MinIO reference must be provisioned before cutover")
+            get_storage().ensure_file(path, source, hashlib.sha256(source.read_bytes()).hexdigest())
         elif get_storage().response(path, head=True).status_code != 200:
             raise ValueError("Configure BUCKET_LEGACY_MEDIA_DIR or an accessible shared object store")
     if settings.GRAPH_ENABLED:

@@ -1,0 +1,39 @@
+{
+  "_id": "product:100001",
+  "schema_version": 1,
+  "product_id": 100001,
+  "category_id": 1,
+  "description": "Sản phẩm minh họa cấu trúc document, không phải evidence dữ liệu thật",
+  "video_url": "/media/videos/products/seed/0123456789abcdef0123456789abcdef.mp4",
+  "weight_grams": 1200,
+  "dimensions": {"length": 20.0, "width": 10.0, "height": 5.0, "unit": "cm"},
+  "dimensions_raw": "20 x 10 x 5 cm",
+  "condition": {"grade": 8, "warranty_months": 3, "defects": []},
+  "attributes": {"brand": "Example", "color": "black"},
+  "tags": ["manual-demo"],
+  "images": [
+    {
+      "bucket": "product-images",
+      "key": "products/seed/example.jpg",
+      "content_type": "image/jpeg",
+      "size": 4096,
+      "image_id": 100001,
+      "is_primary": true,
+      "display_order": 0
+    }
+  ],
+  "image_metadata": [
+    {"image_id": 100001, "caption": "manualpolyglot20261127alpha", "description": "Ảnh minh họa"}
+  ],
+  "metadata_revision": 1,
+  "graph_pending_revision": null,
+  "metadata_seed_owner": null,
+  "updated_at": "2026-11-27T10:00:00Z",
+  "deleted": false,
+  "etl": {
+    "synced_at": "2026-11-27T10:00:05Z",
+    "source_updated_at": "2026-11-27T10:00:00Z",
+    "run_id": null,
+    "source_created_at": null
+  }
+}

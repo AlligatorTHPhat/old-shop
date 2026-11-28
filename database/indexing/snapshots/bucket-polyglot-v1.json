@@ -1,0 +1,98 @@
+{
+  "schema_version": 1,
+  "revision": "bucket-polyglot-v1",
+  "postgresql": [
+    {
+      "name": "app_delivery_pending",
+      "table": "app_delivery",
+      "keys": [
+        {
+          "column": "target",
+          "order": "ASC"
+        },
+        {
+          "column": "available_at",
+          "order": "ASC"
+        },
+        {
+          "column": "event_id",
+          "order": "ASC"
+        }
+      ],
+      "predicate": {
+        "column": "status",
+        "op": "eq",
+        "value": "pending"
+      }
+    },
+    {
+      "name": "app_event_entity_boundary",
+      "table": "app_event",
+      "keys": [
+        {
+          "column": "entity",
+          "order": "ASC"
+        },
+        {
+          "column": "entity_id",
+          "order": "ASC"
+        },
+        {
+          "column": "event_id",
+          "order": "ASC"
+        }
+      ]
+    },
+    {
+      "name": "catalogue_directory_seller",
+      "table": "catalogue_directory",
+      "keys": [
+        {
+          "column": "seller_id",
+          "order": "ASC"
+        },
+        {
+          "column": "product_id",
+          "order": "ASC"
+        }
+      ]
+    },
+    {
+      "name": "product_bucket_date",
+      "table": "product",
+      "keys": [
+        {
+          "column": "bucket_id",
+          "order": "ASC"
+        },
+        {
+          "column": "created_at",
+          "order": "DESC"
+        },
+        {
+          "column": "product_id",
+          "order": "ASC"
+        }
+      ],
+      "predicate": {
+        "column": "is_deleted",
+        "op": "eq",
+        "value": false
+      }
+    }
+  ],
+  "mongodb": [
+    {
+      "collection": "product_details",
+      "keys": [
+        [
+          "graph_pending_revision",
+          1
+        ]
+      ],
+      "options": {
+        "name": "graph_metadata_pending"
+      }
+    }
+  ]
+}

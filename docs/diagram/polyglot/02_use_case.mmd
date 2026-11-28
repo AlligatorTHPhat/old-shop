@@ -1,0 +1,43 @@
+flowchart LR
+    guest["«actor»<br/>Khách vãng lai"]
+    buyer["«actor»<br/>Người mua"]
+    seller["«actor»<br/>Người bán"]
+    mod["«actor»<br/>Kiểm duyệt viên"]
+    admin["«actor»<br/>Quản trị viên"]
+    ops["«actor»<br/>Người vận hành CLI"]
+    paypal["«external»<br/>PayPal"]
+    mail["«external»<br/>SMTP / hỗ trợ"]
+    subgraph SYS["OLD SHOP — ranh giới hệ thống"]
+        direction TB
+        browse(["Xem danh mục, sản phẩm<br/>và ảnh / video"])
+        search(["Tìm kiếm metadata ảnh<br/>và sản phẩm liên quan"])
+        auth(["Đăng ký / đăng nhập<br/>khôi phục mật khẩu"])
+        profile(["Quản lý hồ sơ<br/>và địa chỉ nhận hàng"])
+        feedback(["Gửi phản hồi / liên hệ"])
+        cart(["Quản lý giỏ hàng<br/>và giữ tồn kho"])
+        checkout(["Đặt hàng / áp voucher<br/>thanh toán COD hoặc PayPal"])
+        track(["Xem đơn / hủy theo trạng thái<br/>đánh giá / báo cáo sản phẩm"])
+        listing(["Đăng / sửa / xóa tin<br/>tải ảnh, video và metadata"])
+        fulfill(["Xử lý phần đơn của mình<br/>xem thống kê người bán"])
+        moderate(["Duyệt tin / xử lý báo cáo<br/>khóa, mở tài khoản khách hàng"])
+        manage(["Quản lý nhân sự, danh mục<br/>voucher và phản hồi"])
+        audit(["Xem nhật ký<br/>thống kê quản trị"])
+        operate(["Seed / replay / verify<br/>move bucket / reconcile<br/>index / FDW / backup / restore"])
+        pay(["Tạo / capture giao dịch PayPal"])
+        notify(["Gửi email / chuyển liên hệ"])
+    end
+    guest --- browse & search & auth & feedback
+    buyer --- browse & search & profile & feedback & cart & checkout & track
+    seller --- browse & profile & listing & fulfill
+    mod --- moderate
+    admin --- manage & audit
+    ops --- operate
+    pay -. "«extend» khi chọn PayPal" .-> checkout
+    pay --- paypal
+    auth -. "khôi phục qua email" .-> notify
+    feedback -. "nếu cấu hình tích hợp" .-> notify
+    notify --- mail
+    classDef actor fill:#fff4de,stroke:#b97619,color:#14253c;
+    classDef external fill:#f1edf9,stroke:#7851a9,color:#14253c;
+    class guest,buyer,seller,mod,admin,ops actor;
+    class paypal,mail external;

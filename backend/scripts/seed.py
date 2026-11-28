@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 
 from app.buckets.db import one, transaction
+from seeding.config import profiles
 from seeding.load import apply, plan
 
 
@@ -13,7 +14,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     p = commands.add_parser("plan")
-    p.add_argument("--dataset", choices=["demo-v2", "contract-small", "benchmark-v2"], default="demo-v2")
+    p.add_argument("--dataset", choices=profiles(), default="demo-v2")
     p.add_argument("--scale", type=int, default=1)
     p.add_argument("--output", type=Path, required=True)
     p = commands.add_parser("apply")

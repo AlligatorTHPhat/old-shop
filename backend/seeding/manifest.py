@@ -17,6 +17,8 @@ def build(data, dataset_id):
         reference_time=data["config"]["reference_time"],
         random_seed=data["config"]["random_seed"],
         scale=data["scale"],
+        provenance=data.get("provenance", {"recipe": "legacy-v2"}),
+        videos=data.get("videos", []),
         counts={
             name: len(data[name]) for name in ("users", "products", "images", "orders", "order_details", "reviews")
         },

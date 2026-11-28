@@ -1,0 +1,38 @@
+flowchart TB
+    E1["E1. Người mua / người bán"]
+    E4["E4. PayPal — tùy cấu hình"]
+    P31(["3.1 Thêm / sửa giỏ<br/>kiểm tra sản phẩm, giá, quyền<br/>giữ / đổi lượng giữ hàng"])
+    P32(["3.2 Nhận checkout + idempotency<br/>kiểm tra địa chỉ của buyer<br/>voucher, thanh toán, snapshot"])
+    P33(["3.3 Điều phối chốt từng owner<br/>ghi tiến độ operation bền vững"])
+    P34(["3.4 Ghi đơn, chi tiết, fulfillment<br/>và kết quả operation tại core"])
+    P35(["3.5 Tạo / capture PayPal<br/>xác thực provider, số tiền, trạng thái"])
+    P36(["3.6 Cập nhật giao / hủy đơn<br/>kiểm tra quyền từng seller<br/>hoàn stock tối đa một lần"])
+    P5(["5.0 Recovery / expiration worker<br/>đọc tiến độ, retry / bù trừ"])
+    D1[("D1. Core<br/>giỏ, commerce_operation, order<br/>detail, fulfillment, transaction, outbox")]
+    D2[("D2. Owner sites A / B / C<br/>stock_reservation / stock_operation<br/>product inventory / bucket lease")]
+    E1 -->|"Sản phẩm, số lượng / sửa giỏ"| P31
+    P31 <-->|"Giỏ, directory, operation"| D1
+    P31 <-->|"Reserve / resize / release tại owner"| D2
+    P31 -->|"Giỏ và thời hạn giữ hàng"| E1
+    E1 -->|"Checkout + key; địa chỉ, voucher, phương thức"| P32
+    P32 <-->|"Request hash, lần thực thi trước,<br/>reservation IDs, dữ liệu checkout"| D1
+    P32 -->|"Ý định checkout và các reservation"| P33
+    P33 <-->|"Commit stock theo operation ID / kết quả"| D2
+    P33 <-->|"Tiến độ từng bước"| D1
+    P33 -->|"Các bước chốt đã xác nhận"| P34
+    P34 <-->|"Đơn/chi tiết + snapshot,<br/>phần đơn theo seller, outbox"| D1
+    P34 -->|"Kết quả đơn hoặc replay cùng kết quả"| E1
+    E1 -->|"Yêu cầu tạo / capture PayPal"| P35
+    P35 <-->|"Provider order/capture / kết quả"| E4
+    P35 <-->|"Provider ID, amount, transaction,<br/>trạng thái thanh toán và đơn"| D1
+    P35 -->|"Kết quả thanh toán"| E1
+    E1 -->|"Yêu cầu xem / chuyển trạng thái / hủy"| P36
+    P36 <-->|"Quyền buyer/seller, fulfillment,<br/>trạng thái tổng hợp, operation"| D1
+    P36 <-->|"Hoàn stock có idempotency khi hợp lệ"| D2
+    P36 -->|"Trạng thái và kết quả xử lý"| E1
+    D1 -->|"Operation dở dang / đơn cần phục hồi"| P5
+    D2 -->|"Reservation hết hạn / kết quả thao tác"| P5
+    P5 -->|"Retry / bù trừ / expire an toàn"| D2
+    P5 -->|"Cập nhật tiến độ / kết quả / outbox"| D1
+    classDef store fill:#e7f5ee,stroke:#278365,color:#14253c;
+    class D1,D2 store;

@@ -1,5 +1,6 @@
 """Local/MinIO image and video storage behind the /media URL contract."""
 
+import hashlib
 import io
 import mimetypes
 import re
@@ -85,6 +86,35 @@ def bucket_for(path: str) -> str:
 
 class StorageBackend(ABC):
     @abstractmethod
+    def chunks(self, path: str): ...
+
+    @abstractmethod
+    def stat(self, path: str) -> dict: ...
+
+    @abstractmethod
+    def iter_keys(self): ...
+
+    def checksum(self, path: str) -> str:
+        digest = hashlib.sha256()
+        for chunk in self.chunks(path):
+            digest.update(chunk)
+        return digest.hexdigest()
+
+    def ensure_file(self, path: str, source: Path, digest: str) -> None:
+        """Immutable references: replay verifies existing bytes instead of overwriting."""
+        if hashlib.sha256(source.read_bytes()).hexdigest() != digest:
+            raise ValueError("Source media checksum differs")
+        try:
+            existing = self.checksum(path)
+        except HTTPException as error:
+            if error.status_code != 404:
+                raise
+            self.put_file(path, source)
+            existing = self.checksum(path)
+        if existing != digest:
+            raise ValueError("Media key has different content; refusing overwrite")
+
+    @abstractmethod
     def put(self, path: str, data: bytes) -> None: ...
 
     @abstractmethod
@@ -121,6 +151,23 @@ def media_headers(size: int, selected: tuple[int, int] | None) -> dict[str, str]
 
 
 class LocalStorage(StorageBackend):
+    def iter_keys(self):
+        for source in sorted(media_root().rglob("*")):
+            if source.is_file():
+                yield validate_path(str(source.relative_to(media_root())))
+
+    def stat(self, path: str) -> dict:
+        source = local_path(path)
+        if not source.is_file():
+            raise HTTPException(404, "Media not found")
+        return {"size_bytes": source.stat().st_size, "content_type": content_type(path)}
+
+    def chunks(self, path: str):
+        self.stat(path)
+        with local_path(path).open("rb") as source:
+            while block := source.read(65536):
+                yield block
+
     def put(self, path: str, data: bytes) -> None:
         target = local_path(path)
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -161,6 +208,39 @@ class LocalStorage(StorageBackend):
 
 
 class MinioStorage(StorageBackend):
+    def iter_keys(self):
+        for bucket in (
+            settings.MINIO_BUCKET_PRODUCT_IMAGES,
+            settings.MINIO_BUCKET_PRODUCT_VIDEOS,
+            settings.MINIO_BUCKET_USER_AVATARS,
+        ):
+            for item in minio_client().list_objects(bucket, recursive=True):
+                yield validate_path(item.object_name)
+
+    def stat(self, path: str) -> dict:
+        try:
+            info = minio_client().stat_object(bucket_for(path), path)
+            return {"size_bytes": info.size, "content_type": info.content_type}
+        except S3Error as error:
+            if error.code in ("NoSuchKey", "NoSuchObject", "NoSuchBucket"):
+                raise HTTPException(404, "Media not found") from error
+            raise HTTPException(503, "Media storage unavailable") from error
+        except (urllib3.exceptions.HTTPError, ValueError) as error:
+            raise HTTPException(503, "Media storage unavailable") from error
+
+    def chunks(self, path: str):
+        self.stat(path)
+        response = None
+        try:
+            response = minio_client().get_object(bucket_for(path), path)
+            yield from response.stream(65536)
+        except (S3Error, urllib3.exceptions.HTTPError, ValueError) as error:
+            raise HTTPException(503, "Media storage unavailable") from error
+        finally:
+            if response is not None:
+                response.close()
+                response.release_conn()
+
     def put_file(self, path: str, source: Path) -> None:
         try:
             minio_client().fput_object(bucket_for(path), path, str(source), content_type=content_type(path))

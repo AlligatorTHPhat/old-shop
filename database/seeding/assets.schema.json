@@ -1,0 +1,76 @@
+{
+  "$defs": {
+    "SeedAsset": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        },
+        "content_type": {
+          "enum": [
+            "image/jpeg",
+            "image/png",
+            "video/mp4"
+          ],
+          "title": "Content Type",
+          "type": "string"
+        },
+        "size_bytes": {
+          "exclusiveMinimum": 0,
+          "title": "Size Bytes",
+          "type": "integer"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "provenance": {
+          "minLength": 1,
+          "title": "Provenance",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "content_type",
+        "size_bytes",
+        "sha256",
+        "provenance"
+      ],
+      "title": "SeedAsset",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "title": "Version",
+      "type": "integer"
+    },
+    "images": {
+      "items": {
+        "$ref": "#/$defs/SeedAsset"
+      },
+      "minItems": 1,
+      "title": "Images",
+      "type": "array"
+    },
+    "videos": {
+      "items": {
+        "$ref": "#/$defs/SeedAsset"
+      },
+      "title": "Videos",
+      "type": "array"
+    }
+  },
+  "required": [
+    "version",
+    "images"
+  ],
+  "title": "AssetManifest",
+  "type": "object"
+}

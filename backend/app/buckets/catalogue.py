@@ -252,7 +252,7 @@ def update(product_id: int, data: dict):
     return get(product_id, public=False, include_deleted=bool(values.get("is_deleted")))
 
 
-def add_images(product_id: int, urls: list[str]):
+def add_images(product_id: int, urls: list[str], metadata: dict | None = None):
     route = product_route(product_id)
     with transaction() as core:
         image_ids = Allocator(core).allocate_ids("image", len(urls))
@@ -261,11 +261,13 @@ def add_images(product_id: int, urls: list[str]):
         if one(site, "SELECT image_id FROM product_image WHERE product_id=%s LIMIT 1", (product_id,)):
             return
         for index, (image_id, url) in enumerate(zip(image_ids, urls, strict=True)):
+            info = (metadata or {}).get(url, {})
             execute(
                 site,
-                "INSERT INTO product_image(image_id,product_id,image_url,is_primary,display_order) "
-                "VALUES(%s,%s,%s,%s,%s)",
-                (image_id, product_id, url, index == 0, index),
+                "INSERT INTO product_image(image_id,product_id,image_url,is_primary,display_order,"
+                "content_type,size_bytes) "
+                "VALUES(%s,%s,%s,%s,%s,%s,%s)",
+                (image_id, product_id, url, index == 0, index, info.get("content_type"), info.get("size_bytes")),
             )
 
 
