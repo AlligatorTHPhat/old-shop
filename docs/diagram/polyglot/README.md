@@ -6,6 +6,8 @@ Deployment tích hợp là `oldshop-polyglot`: giao diện **57700**, API **5778
 
 ## Danh mục sơ đồ
 
+Bổ sung ngày **28/11/2026**: Class Diagram JSON tổng quát/chi tiết và luồng Neo4j (số 9–11) đối chiếu source mới; collection đơn hàng là `order_snapshots`. Đọc [hướng dẫn demo bucket, index, Neo4j và JSON](../../HUONG_DAN_DEMO_BUCKET_INDEXING_NEO4J_JSON.md) cho topology A/B remote và lệnh minh chứng. Các hình 1–8 giữ mốc đối chiếu cũ.
+
 | Sơ đồ | Bản ảnh | Bản vector để phóng to / đưa vào báo cáo | Nguồn chỉnh sửa |
 |---|---|---|---|
 | 1. ERD khái niệm | [PNG](01_erd_khai_niem.png) | [SVG](01_erd_khai_niem.svg) | [Mermaid](01_erd_khai_niem.mmd) |
@@ -16,6 +18,9 @@ Deployment tích hợp là `oldshop-polyglot`: giao diện **57700**, API **5778
 | 6. DFD mức 2 — giỏ, đơn, thanh toán | [PNG](06_dfd_muc_2_commerce.png) | [SVG](06_dfd_muc_2_commerce.svg) | [Mermaid](06_dfd_muc_2_commerce.mmd) |
 | 7. DFD mức 2 — seeding, ETL, vận hành | [PNG](07_dfd_muc_2_seed_etl.png) | [SVG](07_dfd_muc_2_seed_etl.svg) | [Mermaid](07_dfd_muc_2_seed_etl.mmd) |
 | 8. Kiến trúc tổng quát | [PNG](08_kien_truc_tong_quat.png) | [SVG](08_kien_truc_tong_quat.svg) | [Mermaid](08_kien_truc_tong_quat.mmd) |
+| 9. Class Diagram JSON tổng quát | [PNG](09_json_class_overview.png) | [SVG](09_json_class_overview.svg) | [Mermaid](09_json_class_overview.mmd) |
+| 10. Class Diagram JSON sản phẩm | [PNG](10_json_product_detail.png) | [SVG](10_json_product_detail.svg) | [Mermaid](10_json_product_detail.mmd) |
+| 11. Luồng Neo4j projection/query | [PNG](11_neo4j_flow.png) | [SVG](11_neo4j_flow.svg) | [Mermaid](11_neo4j_flow.mmd) |
 
 ## 1. ERD khái niệm
 
@@ -76,7 +81,7 @@ Nhánh PayPal mô tả chức năng tạo/capture riêng, không ép mọi đơn
 
 Phân rã `5.0` thành `5.1`–`5.6`. `database/seeding/` chứa profile/schema/manifest phiên bản hóa; `backend/seeding/` chứa bộ máy validate/generate/load. Hai thư mục là cấu hình và mã thực thi của cùng một pipeline. Logical key được gắn global ID qua ledger trước khi route tới bucket; replay cùng dataset không tạo một bộ ID mới. Binary media được kiểm tra checksum và tái sử dụng khi khớp.
 
-ETL dùng chung JSON contract cho sáu read model: `product_details`, `orders`, `reviews`, `system_logs`, `violation_logs`, `contact_messages`. Bản chiếu giữ nguyên các trường do Mongo sở hữu. Bước vận hành `5.6` nhóm các lệnh độc lập để sơ đồ ở mức khái quát; không hàm ý mỗi lần seed tự động chạy backup, restore hoặc move bucket.
+ETL dùng chung JSON contract cho sáu read model: `product_details`, `order_snapshots`, `reviews`, `system_logs`, `violation_logs`, `contact_messages`. Bản chiếu giữ nguyên các trường do Mongo sở hữu. Bước vận hành `5.6` nhóm các lệnh độc lập để sơ đồ ở mức khái quát; không hàm ý mỗi lần seed tự động chạy backup, restore hoặc move bucket.
 
 ## 8. Kiến trúc tổng quát
 

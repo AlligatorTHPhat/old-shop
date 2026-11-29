@@ -1,0 +1,159 @@
+classDiagram
+    direction TB
+    class Document {
+        +string _id
+        +int schema_version = 1
+        +bool deleted
+    }
+    class ProductDetails {
+        +int product_id
+        +int category_id
+        +string description
+        +string video_url
+        +JsonObject attributes
+        +string[] tags
+        +int metadata_revision
+        +int graph_pending_revision
+        +datetime updated_at
+    }
+    class ReviewDocument {
+        +int review_id
+        +int product_id
+        +int buyer_id
+        +enum type
+        +int rating
+        +string content
+        +enum status
+    }
+    class OrderSnapshot {
+        +int order_id
+        +int total_amount_vnd
+        +int shipping_fee_vnd
+        +int discount_amount_vnd
+        +int final_amount_vnd
+        +int order_status
+        +datetime order_date
+    }
+    class SystemLogDocument {
+        +int log_id
+        +int actor_id
+        +string action
+        +string resource_type
+        +int resource_id
+        +string ip_hash
+        +datetime created_at
+    }
+    class ViolationLogDocument {
+        +int log_id
+        +int target_user_id
+        +string reason
+        +string action_taken
+        +datetime created_at
+    }
+    class ContactMessageDocument {
+        +int feedback_id
+        +int user_id
+        +string subject
+        +string content
+        +int status
+        +datetime created_at
+    }
+    class ObjectReference {
+        +string bucket
+        +string key
+        +string content_type
+        +int size
+    }
+    class ProductImageReference {
+        +int image_id
+        +bool is_primary
+        +int display_order
+    }
+    class ImageMetadata {
+        +int image_id
+        +string caption
+        +string description
+    }
+    class Dimensions {
+        +float length
+        +float width
+        +float height
+        +enum unit
+    }
+    class Condition {
+        +int grade
+        +int warranty_months
+        +string[] defects
+    }
+    class ETLMetadata {
+        +datetime synced_at
+        +datetime source_updated_at
+        +string run_id
+        +string source_created_at
+    }
+    class BuyerReference {
+        +int id
+        +enum region
+    }
+    class OrderSnapshotItem {
+        +int product_id
+        +int quantity
+        +int price_at_purchase_vnd
+        +int subtotal_vnd
+        +string title_current
+        +int category_id_current
+        +int seller_id_current
+    }
+    class PaymentSnapshot {
+        +int transaction_id
+        +int method_id
+        +int status_code
+        +int amount_vnd
+        +float fraud_score
+    }
+    class VoucherSnapshot {
+        +int voucher_id
+        +int discount_type_code_current
+        +string discount_value_current
+        +bool is_active_current
+        +bool is_deleted_current
+    }
+    class Moderation {
+        +int actor_id
+        +datetime at
+        +string reason
+    }
+    class LogPayload {
+        +string event
+        +string reason_code
+        +string[] changed_fields
+    }
+    Document <|-- ProductDetails
+    Document <|-- ReviewDocument
+    Document <|-- OrderSnapshot
+    Document <|-- SystemLogDocument
+    Document <|-- ViolationLogDocument
+    Document <|-- ContactMessageDocument
+    ObjectReference <|-- ProductImageReference
+    ProductDetails "1" *-- "0..*" ProductImageReference : images
+    ProductDetails "1" *-- "0..*" ImageMetadata : image_metadata
+    ProductDetails "1" *-- "0..1" Dimensions : dimensions
+    ProductDetails "1" *-- "0..1" Condition : condition
+    ProductDetails "1" *-- "0..1" ETLMetadata : etl
+    OrderSnapshot "1" *-- "1" BuyerReference : buyer
+    OrderSnapshot "1" *-- "1..*" OrderSnapshotItem : items
+    OrderSnapshot "1" *-- "0..*" PaymentSnapshot : payments
+    OrderSnapshot "1" *-- "0..1" VoucherSnapshot : voucher_current
+    OrderSnapshot "1" *-- "1" ETLMetadata : etl
+    ReviewDocument "1" *-- "0..1" Moderation : moderation
+    ReviewDocument "1" *-- "0..*" ObjectReference : evidence
+    ReviewDocument "1" *-- "0..1" ETLMetadata : etl
+    SystemLogDocument "1" *-- "0..1" LogPayload : payload
+    ViolationLogDocument "1" *-- "0..1" LogPayload : payload
+    SystemLogDocument "1" *-- "0..1" ETLMetadata : etl
+    ViolationLogDocument "1" *-- "0..1" ETLMetadata : etl
+    ContactMessageDocument "1" *-- "0..*" ObjectReference : attachments
+    ContactMessageDocument "1" *-- "0..1" ETLMetadata : etl
+    note for Document "Contract gốc: strict types, extra=forbid.<br/>Sơ đồ chọn field chính; giới hạn và nullable<br/>theo schemas/documents.py."
+    note for OrderSnapshot "Collection: order_snapshots.<br/>Items/payments là snapshot nhúng,<br/>không phải khóa ngoại SQL."
+    note for ProductDetails "Collection: product_details.<br/>Giá và tồn kho lấy từ PostgreSQL.<br/>Bytes media nằm ở MinIO."

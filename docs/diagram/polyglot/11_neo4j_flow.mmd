@@ -1,0 +1,26 @@
+flowchart TB
+    seller["Seller sửa tin bán / chú thích ảnh"]
+    api["FastAPI<br/>kiểm quyền và image membership"]
+    sql[("PostgreSQL owner/core<br/>business fields + outbox/delivery")]
+    mongo[("Mongo product_details<br/>image_metadata + metadata_revision<br/>graph_pending_revision")]
+    worker["scripts.graph worker<br/>đọc event/pending, retry từng target"]
+    service["services/neo4j.py<br/>catalogue / metadata / order / review<br/>namespace = dataset:generation"]
+    neo[("Neo4j<br/>User, Product, Category, Image<br/>Order, OrderItem, Review")]
+    query["images/search hoặc products/id/related<br/>Cypher full-text / graph traversal"]
+    validate["API đọc lại SQL + Mongo<br/>lọc visibility, membership, revision"]
+    result["Kết quả image_id, product_id,<br/>caption và thông tin sản phẩm hợp lệ"]
+    seller --> api
+    api -->|"Sửa nghiệp vụ + event cùng transaction"| sql
+    api -->|"Sửa annotation + tăng revision"| mongo
+    sql -->|"Event cần graph projection"| worker
+    mongo -->|"Pending metadata revision"| worker
+    worker --> service
+    service -->|"MERGE node/edge; metadata; tombstone"| neo
+    service -->|"Thành công + revision/membership vẫn khớp"| worker
+    worker -->|"ACK delivery"| sql
+    worker -->|"Clear đúng pending revision"| mongo
+    query -->|"Cypher 5 + full-text procedure"| neo
+    neo -->|"Candidate IDs + score / related IDs"| validate
+    sql -->|"Trạng thái và membership hiện tại"| validate
+    mongo -->|"Metadata và revision hiện tại"| validate
+    validate --> result

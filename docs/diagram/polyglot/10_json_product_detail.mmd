@@ -1,0 +1,59 @@
+classDiagram
+    direction LR
+    class ProductDetails {
+        +string _id
+        +int schema_version = 1
+        +bool deleted
+        +int product_id
+        +int category_id
+        +string description
+        +string video_url
+        +int weight_grams
+        +string dimensions_raw
+        +JsonObject attributes
+        +string[] tags
+        +int metadata_revision
+        +int graph_pending_revision
+        +string metadata_seed_owner
+        +datetime updated_at
+    }
+    class Dimensions {
+        +float length
+        +float width
+        +float height
+        +enum unit = cm
+    }
+    class Condition {
+        +int grade
+        +int warranty_months
+        +string[] defects
+    }
+    class ProductImageReference {
+        +string bucket
+        +string key
+        +string content_type
+        +int size
+        +int image_id
+        +bool is_primary
+        +int display_order
+    }
+    class ImageMetadata {
+        +int image_id
+        +string caption
+        +string description
+    }
+    class ETLMetadata {
+        +datetime synced_at
+        +datetime source_updated_at
+        +string run_id
+        +string source_created_at
+    }
+    ProductDetails "1" *-- "0..1" Dimensions : dimensions
+    ProductDetails "1" *-- "0..1" Condition : condition
+    ProductDetails "1" *-- "0..*" ProductImageReference : images
+    ProductDetails "1" *-- "0..*" ImageMetadata : image_metadata
+    ProductDetails "1" *-- "0..1" ETLMetadata : etl
+    ImageMetadata ..> ProductImageReference : cùng image_id và kiểm bằng SQL
+    note for ProductDetails "Mongo sở hữu attributes/tags/image_metadata<br/>và metadata revision. Các trường projection<br/>nghiệp vụ lấy từ SQL. Nullable theo model."
+    note for ProductImageReference "bucket/key trỏ tới bytes ở MinIO.<br/>Membership gốc nằm trong SQL product_image.<br/>Nhiều image ID có thể dùng chung object seed."
+    note for ETLMetadata "Datetime có timezone: chuỗi trong JSON,<br/>BSON Date trong Mongo. Seed run khác<br/>event/ETL run; không đồng nhất hai loại ID."

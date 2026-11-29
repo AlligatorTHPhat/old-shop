@@ -29,6 +29,9 @@ TITLES = {
     "06": "DFD mức 2 — 3.0 Giỏ hàng, đặt hàng và thanh toán",
     "07": "DFD mức 2 — 5.0 Seed, đồng bộ và vận hành",
     "08": "Kiến trúc tổng quát — bucket v2 polyglot",
+    "09": "Class Diagram — tổ chức JSON/BSON trong MongoDB",
+    "10": "Class Diagram — JSON sản phẩm và object nhúng",
+    "11": "Neo4j — luồng projection và truy vấn trong hệ thống",
 }
 
 
@@ -36,6 +39,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mermaid-js", type=Path, default=DEFAULT_JS)
     parser.add_argument("--only", help="Optional source stem prefix, e.g. 08")
+    parser.add_argument("--date", default="27/11/2026", help="Source inspection date printed on PNG")
     parser.add_argument(
         "--chrome", default=shutil.which("google-chrome") or shutil.which("chromium")
     )
@@ -109,7 +113,8 @@ def main():
                 "color:#14253c;box-sizing:border-box}h1{font-size:25px;margin:0 0 8px}"
                 "p{font-size:14px;margin:0 0 16px;color:#536985}img{width:100%;display:block}"
                 "</style><body><h1>" + html.escape(title) + "</h1>"
-                "<p>Old Shop · source hiện tại · 27/11/2026 · xem chú giải trong README.md</p>"
+                "<p>Old Shop · source hiện tại · " + html.escape(args.date)
+                + " · xem chú giải trong README.md</p>"
                 '<img src="' + svg_path.as_uri() + '"></body></html>'
             )
             subprocess.run(

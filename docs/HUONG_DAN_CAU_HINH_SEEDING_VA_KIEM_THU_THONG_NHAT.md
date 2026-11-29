@@ -2,6 +2,8 @@
 
 Ngày đối chiếu source: **27/11/2026**. Tài liệu dành cho target **bucket v2 polyglot**, Docker project `oldshop-polyglot`. Các bài test dưới đây là hướng dẫn thực hiện và thu bằng chứng, **không phải tuyên bố mọi bài đã PASS trên máy người đọc**.
 
+Cập nhật **28/11/2026**: tên collection đơn hàng trong mapping source hiện tại là `order_snapshots`. Hướng dẫn chuyên sâu cho A/B remote, index, Neo4j và Class Diagram JSON nằm tại [tài liệu demo tiếp theo](HUONG_DAN_DEMO_BUCKET_INDEXING_NEO4J_JSON.md).
+
 ## 1. Phạm vi và địa chỉ chạy
 
 Một Angular frontend/FastAPI API phục vụ PostgreSQL core/owner sites, MongoDB, MinIO và Neo4j. Worker đồng bộ qua outbox, delivery và metadata revision. FDW chỉ đọc hợp nhất các PostgreSQL owner.
@@ -228,7 +230,7 @@ from bson import json_util
 from app.services.mongo import get_database
 db = get_database()
 print(db.name)
-for name in ('product_details','orders','reviews','system_logs','violation_logs','contact_messages'):
+for name in ('product_details','order_snapshots','reviews','system_logs','violation_logs','contact_messages'):
     print(name, db[name].count_documents({}))
 pid = 100001  # THAY bằng product_id fixture
 print(json_util.dumps(db.product_details.find_one({'product_id': pid}), indent=2))
@@ -341,7 +343,7 @@ wc -c "$EVIDENCE_DIR/video-range.bin"
 
 **Bước:** tạo đơn COD nhỏ, review hợp lệ, feedback/contact từ giao diện/API; thực hiện thao tác sinh log theo nghiệp vụ. Chạy `scripts.graph status`, đọc sáu collection và verifier. Dùng chính khóa của đối tượng mới, không chỉ kiểm collection đã có ít nhất một document.
 
-**Đạt:** `product_details`, `orders`, `reviews`, `system_logs`, `violation_logs`, `contact_messages` có mapping đúng nguồn liên quan sau xử lý. Nếu kịch bản chưa sinh violation/system log mới, ghi rõ chỉ kiểm baseline ở collection đó; không khai đã kiểm incremental. Nội dung nhạy cảm có thể được rút gọn/ẩn theo contract; không đòi Mongo chứa nguyên mọi trường SQL.
+**Đạt:** `product_details`, `order_snapshots`, `reviews`, `system_logs`, `violation_logs`, `contact_messages` có mapping đúng nguồn liên quan sau xử lý. Nếu kịch bản chưa sinh violation/system log mới, ghi rõ chỉ kiểm baseline ở collection đó; không khai đã kiểm incremental. Nội dung nhạy cảm có thể được rút gọn/ẩn theo contract; không đòi Mongo chứa nguyên mọi trường SQL.
 
 ### TC-09 — Dừng worker: nhìn thấy độ trễ và phục hồi được
 
@@ -594,7 +596,7 @@ Giá/tồn kho không được tự thêm vào ProductDetails chỉ để giốn
 | Collection | Identity chính | Nội dung cần trình bày |
 |---|---|---|
 | `product_details` | product ID | Nhóm field ở trên; annotations và object references |
-| `orders` | order ID | `buyer`, `items`, `payments`, các tổng `_vnd`, voucher snapshot/current, order status và ETL |
+| `order_snapshots` | order ID | `buyer`, `items`, `payments`, các tổng `_vnd`, voucher snapshot/current, order status và ETL |
 | `reviews` | review ID | product/buyer IDs, `type`, `rating`, content, moderation/evidence; report iff rating=0 |
 | `system_logs` | khóa log theo mapper | Actor/action/resource, payload đã lọc, thời điểm; chú ý khóa nguồn composite, không gộp sai theo log_id đơn lẻ |
 | `violation_logs` | khóa nguồn theo mapper | Tài khoản, xử lý, lý do được chuẩn hóa và timestamp |

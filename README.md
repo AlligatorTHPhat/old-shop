@@ -17,6 +17,8 @@ bên dưới vẫn là môi trường legacy/đối chiếu; chưa chuyển dữ
 
 **Chạy và kiểm thử hệ hợp nhất:** [Cấu hình, seeding, khởi động, 22 bài manual test và JSON báo cáo](docs/HUONG_DAN_CAU_HINH_SEEDING_VA_KIEM_THU_THONG_NHAT.md).
 
+**Demo kỹ thuật A/B:** [Mongosh/EXPLAIN, cấu hình và hash index, Neo4j, move bucket hai chiều, backup/restore clone và Class Diagram JSON](docs/HUONG_DAN_DEMO_BUCKET_INDEXING_NEO4J_JSON.md).
+
 **Stack:** FastAPI · SQLAlchemy · PostgreSQL (SQL-first schema, PL/pgSQL) · MongoDB · MinIO · Angular 21 · PayPal Orders API ·
 scikit-learn · Google Apps Script · Docker · Caddy · Nginx · Prometheus · Grafana · Loki/Promtail ⇄ ELK ·
 GitHub Actions · SonarCloud
