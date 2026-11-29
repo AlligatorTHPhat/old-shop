@@ -1,0 +1,54 @@
+%%{init: {"flowchart": {"wrappingWidth": 440, "subGraphTitleMargin": {"top": 12, "bottom": 32}}}}%%
+flowchart TB
+    logical["QUAN HỆ PRODUCT TOÀN CỤC — MỨC LOGIC<br/>product_id · seller_id · bucket_id · title · price · quantity · ...<br/>Phân mảnh ngang: chia tập HÀNG, giữ cấu trúc cột tương ứng"]
+    hash["XÁC ĐỊNH BUCKET TỪ NGƯỜI BÁN<br/>SHA-256 của chuỗi oldshop:seller:v1:{seller_id}<br/>Lấy 8 byte đầu, unsigned big-endian; modulo 256 → bucket 0..255<br/>Cùng seller → cùng bucket; ID sản phẩm không đổi khi chuyển site"]
+    mapping["CORE: catalogue_directory + bucket_assignment<br/>product_id → bucket_id → owner_site_id + ownership_epoch<br/>Mapping hiện hành quyết định vị trí; hàm hash không tự chọn địa chỉ máy"]
+
+    subgraph FRAG["CÁC OWNER FRAGMENT ĐANG HIỆU LỰC"]
+        direction LR
+        subgraph A["OWNER SITE A"]
+            direction TB
+            pa[("PRODUCT_A<br/>Các hàng có owner bucket = A<br/>Phân công khởi tạo: bucket 0..127")]
+            da["MẢNH DẪN XUẤT TẠI A<br/>product_image theo product_id<br/>stock_reservation theo product_id<br/>stock_operation phục vụ thao tác tồn kho"]
+            pa -->|"Dữ liệu phụ thuộc cùng owner"| da
+        end
+        subgraph B["OWNER SITE B"]
+            direction TB
+            pb[("PRODUCT_B<br/>Các hàng có owner bucket = B<br/>Phân công khởi tạo: bucket 128..255")]
+            db["MẢNH DẪN XUẤT TẠI B<br/>product_image theo product_id<br/>stock_reservation theo product_id<br/>stock_operation phục vụ thao tác tồn kho"]
+            pb -->|"Dữ liệu phụ thuộc cùng owner"| db
+        end
+        subgraph C["OWNER SITE C"]
+            direction TB
+            pc[("PRODUCT_C<br/>Các hàng thuộc bucket đã chuyển sang C<br/>Không mặc định giữ bản sao của A/B")]
+            dc["MẢNH DẪN XUẤT TẠI C<br/>Ảnh, reservation và stock operation<br/>đi cùng sản phẩm khi move bucket"]
+            pc -->|"Dữ liệu phụ thuộc cùng owner"| dc
+        end
+    end
+
+    rebuild["TÁI DỰNG ĐỂ ĐỌC BÁO CÁO<br/>bucket_reporting.product qua postgres_fdw<br/>UNION ALL các owner view có identity / lease / epoch hợp lệ<br/>PRODUCT_ACTIVE = PRODUCT_A ∪ PRODUCT_B ∪ PRODUCT_C"]
+    rules["ĐIỀU KIỆN ĐÚNG<br/>Đầy đủ so với directory / manifest; một product chỉ có một owner hiệu lực.<br/>Dải 0..127 / 128..255 là phân công ban đầu, có thể đổi bằng move bucket.<br/>Nguồn frozen có thể giữ shadow sau move; shadow không được đếm trong hợp owner."]
+
+    logical --> hash
+    hash --> mapping
+    mapping -->|"Owner A"| pa
+    mapping -->|"Owner B"| pb
+    mapping -->|"Owner C sau di chuyển"| pc
+    pa -->|"Owner view A"| rebuild
+    pb -->|"Owner view B"| rebuild
+    pc -->|"Owner view C"| rebuild
+    da ~~~ rebuild
+    db ~~~ rebuild
+    dc ~~~ rebuild
+    rebuild --> rules
+
+    classDef logical fill:#edf2ff,stroke:#5865a8,color:#17213c;
+    classDef route fill:#fff0e5,stroke:#c77832,color:#573719;
+    classDef fragment fill:#e8f1ff,stroke:#3972a8,color:#14253c;
+    classDef derived fill:#e7f5ee,stroke:#278365,color:#143c30;
+    classDef note fill:#fff8df,stroke:#b58b29,color:#50401b;
+    class logical,rebuild logical;
+    class hash,mapping route;
+    class pa,pb,pc fragment;
+    class da,db,dc derived;
+    class rules note;

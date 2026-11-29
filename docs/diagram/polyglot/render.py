@@ -32,6 +32,9 @@ TITLES = {
     "09": "Class Diagram — tổ chức JSON/BSON trong MongoDB",
     "10": "Class Diagram — JSON sản phẩm và object nhúng",
     "11": "Neo4j — luồng projection và truy vấn trong hệ thống",
+    "12": "Sơ đồ phân tán — OldShop trên máy A và máy ảo B",
+    "13": "Phân mảnh ngang — sản phẩm theo bucket người bán",
+    "14": "Phân mảnh dọc — dữ liệu người dùng trong PostgreSQL",
 }
 
 

@@ -8,6 +8,8 @@ Deployment tích hợp là `oldshop-polyglot`: giao diện **57700**, API **5778
 
 Bổ sung ngày **28/11/2026**: Class Diagram JSON tổng quát/chi tiết và luồng Neo4j (số 9–11) đối chiếu source mới; collection đơn hàng là `order_snapshots`. Đọc [hướng dẫn demo bucket, index, Neo4j và JSON](../../HUONG_DAN_DEMO_BUCKET_INDEXING_NEO4J_JSON.md) cho topology A/B remote và lệnh minh chứng. Các hình 1–8 giữ mốc đối chiếu cũ.
 
+Bổ sung ngày **29/11/2026**: ba sơ đồ số 12–14 mô tả phân tán A/VM B, phân mảnh ngang theo bucket và phân mảnh dọc user. Các hình được chèn vào [báo cáo kỹ thuật và đánh giá hệ thống](../../report/BAO_CAO_KY_THUAT_VA_DANH_GIA_HE_THONG.md). A và VM B hiện cùng laptop; hình không tuyên bố HA giữa hai máy vật lý độc lập.
+
 | Sơ đồ | Bản ảnh | Bản vector để phóng to / đưa vào báo cáo | Nguồn chỉnh sửa |
 |---|---|---|---|
 | 1. ERD khái niệm | [PNG](01_erd_khai_niem.png) | [SVG](01_erd_khai_niem.svg) | [Mermaid](01_erd_khai_niem.mmd) |
@@ -21,6 +23,9 @@ Bổ sung ngày **28/11/2026**: Class Diagram JSON tổng quát/chi tiết và l
 | 9. Class Diagram JSON tổng quát | [PNG](09_json_class_overview.png) | [SVG](09_json_class_overview.svg) | [Mermaid](09_json_class_overview.mmd) |
 | 10. Class Diagram JSON sản phẩm | [PNG](10_json_product_detail.png) | [SVG](10_json_product_detail.svg) | [Mermaid](10_json_product_detail.mmd) |
 | 11. Luồng Neo4j projection/query | [PNG](11_neo4j_flow.png) | [SVG](11_neo4j_flow.svg) | [Mermaid](11_neo4j_flow.mmd) |
+| 12. Sơ đồ phân tán A/VM B | [PNG](12_phan_tan_ab.png) | [SVG](12_phan_tan_ab.svg) | [Mermaid](12_phan_tan_ab.mmd) |
+| 13. Phân mảnh ngang theo bucket | [PNG](13_phan_manh_ngang_bucket.png) | [SVG](13_phan_manh_ngang_bucket.svg) | [Mermaid](13_phan_manh_ngang_bucket.mmd) |
+| 14. Phân mảnh dọc user | [PNG](14_phan_manh_doc_user.png) | [SVG](14_phan_manh_doc_user.svg) | [Mermaid](14_phan_manh_doc_user.mmd) |
 
 ## 1. ERD khái niệm
 
@@ -92,6 +97,46 @@ ETL dùng chung JSON contract cho sáu read model: `product_details`, `order_sna
 - FDW mới là `postgres_fdw` kết hợp các view PostgreSQL owner hợp lệ thành `bucket_reporting.product`, dùng quyền đọc và kiểm tra mapping/lease/epoch/dataset. FDW này không query MongoDB/MinIO/Neo4j, không thay router checkout và không cung cấp snapshot giao dịch toàn cục. Module FDW v1 ở các lab cũ là luồng riêng.
 - MongoDB, MinIO và Neo4j hiện dùng chung cho các owner. PostgreSQL là nguồn chính của nghiệp vụ giao dịch; MongoDB là nguồn chính của JSON mở rộng; MinIO là nguồn bytes; Neo4j là bản chiếu có thể xây lại. Mongo read model không mặc định là nguồn phục vụ mọi API.
 - Hình tổng quát rút gọn các đường ACK/recovery để dễ đọc; DFD mức 2 mô tả chi tiết. `577xx` là port localhost được publish bởi cấu hình polyglot; kết nối giữa container dùng service name/port nội bộ. Hình không biểu diễn cluster HA hay replication tự động của các kho.
+
+## 12. Sơ đồ phân tán A/VM B
+
+![Phân tán A/VM B](12_phan_tan_ab.png)
+
+Máy A giữ core, site A/C, ứng dụng, worker, MongoDB, MinIO và Neo4j. PostgreSQL site B chạy trong Ubuntu VM, được kết nối qua `192.168.56.101:57732` theo overlay hiện tại. `577xx` là cổng publish để quản trị; kết nối giữa container trên A dùng service name và cổng nội bộ.
+
+Nét liền biểu diễn truy cập/định tuyến; nét đậm biểu diễn kết nối đến site B qua mạng; nét đứt biểu diễn luồng projection bất đồng bộ do worker xử lý. Worker đọc event qua các kết nối database, không có message broker riêng được thêm vào hình. ACK/recovery/cleanup được rút gọn. Site B lưu fragment khác A, không phải standby hoặc backup tự động của A. Byte media vẫn nằm trong MinIO ở A.
+
+Nguồn: [Compose remote B](../../../deploy/docker-compose.polyglot.remote-b.yml), [Compose polyglot](../../../deploy/docker-compose.polyglot.yml), [vận hành A/B](../../HUONG_DAN_VAN_HANH_OLDSHOP_POLYGLOT_AB.md), [allocation](../../../backend/app/services/allocation.py), [projection](../../../backend/app/buckets/projection.py).
+
+## 13. Phân mảnh ngang theo bucket
+
+![Phân mảnh ngang theo bucket](13_phan_manh_ngang_bucket.png)
+
+`PRODUCT_A/B/C` là ký hiệu cho các tập hàng có owner hiệu lực, không phải tên ba bảng mới. Bảng vật lý ở mỗi site vẫn là `product`. Hàm SHA-256 trên seller xác định bucket; bảng mapping tại core xác định site hiện hành. Dải A 0–127 và B 128–255 là phân công khởi tạo, không khẳng định còn nguyên sau move. C chỉ sở hữu những bucket đã được chuyển/gán đến C.
+
+`product_image` và `stock_reservation` phụ thuộc product; `stock_operation` được mang theo khi chuyển bucket để giữ lịch sử/chống lặp thao tác tồn kho. Hợp đọc báo cáo qua FDW chỉ gồm owner view khớp identity/lease/epoch. Bản nguồn frozen còn giữ như shadow không được cộng vào kết quả hợp. Phân mảnh ngang theo hàng khác với partition HASH(order_id) trong một PostgreSQL database.
+
+Nguồn: [contract bucket v2](../../../database/distributed/contracts/bucket-v2.json), [mapping khởi tạo](../../../backend/scripts/bucket_setup.py), [move bucket](../../../backend/scripts/move_bucket.py), [FDW](../../../backend/scripts/bucket_fdw.py).
+
+## 14. Phân mảnh dọc user
+
+![Phân mảnh dọc user](14_phan_manh_doc_user.png)
+
+Migration 003 chia 20 cột user thành bốn nhóm trong cùng PostgreSQL database. `user_id` ở các bảng con vừa là PK vừa là FK đến core, ON DELETE CASCADE. `users_full` chọn lại 20 cột gốc từ INNER JOIN, là view đọc không có INSTEAD OF trigger ghi.
+
+Mỗi core có tối đa một dòng ở từng bảng con, nhưng FK không buộc mọi core luôn có đủ con. Luồng tạo tài khoản phải ghi đủ trong transaction; thiếu một mảnh con khiến core đó không xuất hiện trong view INNER JOIN. Migration kiểm không mất dữ liệu bằng EXCEPT ALL hai chiều giữa dữ liệu trước tách và view sau tách. Nhóm cột hỗ trợ cách truy cập/phân quyền, không có nghĩa bốn nhóm đã được đặt trên bốn host.
+
+Nguồn: [user baseline](../../../database/01_schema/users.sql), [migration phân mảnh dọc](../../../database/04_migrations/003_vertical_split.sql).
+
+Xuất lại riêng từng hình, ví dụ:
+
+```bash
+python docs/diagram/polyglot/render.py --only 12 --date 29/11/2026
+python docs/diagram/polyglot/render.py --only 13 --date 29/11/2026
+python docs/diagram/polyglot/render.py --only 14 --date 29/11/2026
+```
+
+`--only` chọn theo tiền tố tên tệp; dùng đủ số hai chữ số để không chọn thêm các hình khác.
 
 ## Đối chiếu với source
 

@@ -158,37 +158,9 @@ Ownership được xác định ở mức trường, không chỉ ở mức docu
 <a id="s-2-2"></a>
 ### 2.2. Sơ đồ kiến trúc tổng thể
 
-```mermaid
-flowchart TB
-  Client[Trình duyệt] --> Front[Angular / Nginx]
-  subgraph A[Máy A: Linux Mint]
-    Front --> API[FastAPI]
-    API --> Core[(PostgreSQL core)]
-    API --> SiteA[(PostgreSQL site A)]
-    API --> SiteC[(PostgreSQL site C: mở rộng)]
-    API --> Mongo[(MongoDB)]
-    API --> Minio[(MinIO: byte media)]
-    API --> Graph[(Neo4j: projection)]
-    Core --> Routing[Directory / bucket assignment / epoch]
-    Routing --> API
-    Core --> Events[Outbox / app_event / app_delivery]
-    SiteA --> Events
-    SiteC --> Events
-    Events --> Worker[Worker projection và bảo trì]
-    Worker --> Mongo
-    Worker --> Graph
-    Worker --> Minio
-    Core --> FDW[FDW / bucket_reporting.product]
-    FDW --> SiteA
-    FDW --> SiteC
-  end
-  subgraph B[Máy B: Ubuntu VM]
-    SiteB[(PostgreSQL site B)]
-  end
-  API -->|DSN qua mạng| SiteB
-  SiteB --> Events
-  FDW --> SiteB
-```
+![Sơ đồ phân tán OldShop trên máy A và VM B](../diagram/polyglot/12_phan_tan_ab.png)
+
+[Bản SVG](../diagram/polyglot/12_phan_tan_ab.svg) · [Nguồn Mermaid](../diagram/polyglot/12_phan_tan_ab.mmd)
 
 Đây là sơ đồ logic theo overlay remote B. Các mũi tên sự kiện biểu thị luồng đọc/ghi qua kết nối, không phải message broker riêng. Trong mô hình lab được tài liệu mô tả, VM B còn nằm trên cùng laptop với A; hai khối trên chưa phải hai miền lỗi phần cứng độc lập.
 
@@ -535,6 +507,10 @@ PostgreSQL partition có thể giúp pruning khi điều kiện truy vấn xác 
 <a id="s-4-2"></a>
 ### 4.2. Phân mảnh ngang và tái dựng dữ liệu
 
+![Phân mảnh ngang sản phẩm theo bucket người bán](../diagram/polyglot/13_phan_manh_ngang_bucket.png)
+
+[Bản SVG](../diagram/polyglot/13_phan_manh_ngang_bucket.svg) · [Nguồn Mermaid](../diagram/polyglot/13_phan_manh_ngang_bucket.mmd)
+
 Ở FDW v1, [hợp đồng site](../../backend/app/services/fragment_router.py) và [DDL site](../../database/distributed/01_site_schema.sql) tổ chức product theo vị trí seller; ảnh theo product. Reference như category/user identity được nạp phục vụ truy vấn/constraint local. Global view kết hợp mảnh qua postgres_fdw. Đây là dòng triển khai khác bucket v2; không dùng DSN/port v1 để nghiệm thu topology polyglot.
 
 Trong bucket v2, đặt `P_s` là tập product có bucket đang thuộc site s. Tập sản phẩm có hiệu lực được tái dựng từ hợp các owner fragment:
@@ -549,6 +525,10 @@ Ba điều kiện cần kiểm: đầy đủ so với directory/manifest nguồn
 
 <a id="s-4-3"></a>
 ### 4.3. Phân mảnh dọc người dùng và tính không mất mát
+
+![Phân mảnh dọc user và view tái dựng](../diagram/polyglot/14_phan_manh_doc_user.png)
+
+[Bản SVG](../diagram/polyglot/14_phan_manh_doc_user.svg) · [Nguồn Mermaid](../diagram/polyglot/14_phan_manh_doc_user.mmd)
 
 [Migration 003](../../database/04_migrations/003_vertical_split.sql) đổi user thành user_core và tạo profile/secret/wallet. Các bảng con có PK/FK user_id và ON DELETE CASCADE. View `users_full` INNER JOIN theo user_id để tái dựng 20 cột gốc; migration kiểm hai chiều `EXCEPT ALL` trước/sau trong transaction.
 

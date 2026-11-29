@@ -1,0 +1,57 @@
+%%{init: {"flowchart": {"wrappingWidth": 440, "subGraphTitleMargin": {"top": 12, "bottom": 32}}}}%%
+flowchart TB
+    browser["NGƯỜI DÙNG<br/>Trình duyệt / giao diện OldShop"]
+
+    subgraph A["MÁY A — Linux Mint / Docker"]
+        direction TB
+        frontend["Frontend Angular / Nginx<br/>HTTP localhost:57700"]
+        api["FastAPI — localhost:57780<br/>Nghiệp vụ, truy vấn, upload và media gateway"]
+        router["BỘ ĐỊNH TUYẾN BUCKET<br/>product_id → directory → bucket → owner<br/>Kiểm site identity, lease và ownership_epoch"]
+        core[("POSTGRESQL CORE — 57730<br/>Tài khoản, ví, giỏ, đơn và giao dịch<br/>Directory, mapping, ID và operation journal")]
+        siteA[("POSTGRESQL SITE A — 57731<br/>Fragment sản phẩm do A sở hữu<br/>Ảnh tham chiếu, reservation, stock operation")]
+        siteC[("POSTGRESQL SITE C — 57733<br/>Site mở rộng / đích chuyển bucket<br/>Không mặc định là bản sao dự phòng")]
+        worker["WORKER ĐỒNG BỘ / PHỤC HỒI<br/>Đọc outbox, event và metadata pending<br/>Upsert, retry, ACK riêng từng đích"]
+        mongo[("MONGODB — 57717<br/>Thuộc tính, tags, annotation ảnh<br/>Document / read model JSON-BSON")]
+        minio[("MINIO — 57790 / 57791<br/>Byte ảnh, video và avatar<br/>Định danh object bằng bucket + key")]
+        neo[("NEO4J — 57787 / 57774<br/>Graph projection và full-text metadata<br/>Có thể dựng lại từ dữ liệu nguồn")]
+    end
+
+    subgraph B["MÁY B — Ubuntu VM"]
+        direction TB
+        siteB[("POSTGRESQL SITE B<br/>192.168.56.101:57732 / oldshop_2<br/>Fragment sản phẩm do B sở hữu<br/>Ảnh tham chiếu, reservation, stock operation")]
+    end
+
+    scope["PHẠM VI TRIỂN KHAI<br/>A và VM B hiện cùng laptop: chưa tách miền lỗi phần cứng.<br/>B lưu fragment khác A; không phải standby hoặc backup tự động của A.<br/>Chuyển bucket SQL sang B không tự chuyển byte MinIO khỏi A."]
+
+    browser --> frontend
+    frontend -->|"/api và /media"| api
+    api -->|"Giao dịch trung tâm"| core
+    api --> router
+    core -->|"Directory / owner / epoch"| router
+    router -->|"Đọc / ghi tại owner hợp lệ"| siteA
+    router -->|"Khi bucket được gán cho C"| siteC
+    router ==>|"Kết nối PostgreSQL qua mạng"| siteB
+    api <-->|"JSON và annotations"| mongo
+    api <-->|"Upload / đọc byte media"| minio
+    api <-->|"Cypher / ID ứng viên"| neo
+    core -.->|"Outbox / event"| worker
+    siteA -.->|"Event tại owner"| worker
+    siteC -.->|"Event tại owner"| worker
+    siteB -.->|"Đọc event qua kết nối mạng"| worker
+    mongo -.->|"Metadata pending"| worker
+    worker -.->|"Upsert bản đọc"| mongo
+    worker -.->|"MERGE node và quan hệ"| neo
+    B ~~~ scope
+
+    classDef app fill:#edf2ff,stroke:#5865a8,color:#17213c;
+    classDef sql fill:#e8f1ff,stroke:#3972a8,color:#14253c;
+    classDef json fill:#e7f5ee,stroke:#278365,color:#143c30;
+    classDef media fill:#fff0e5,stroke:#c77832,color:#573719;
+    classDef graphdb fill:#eeeaff,stroke:#8060b7,color:#352650;
+    classDef note fill:#fff8df,stroke:#b58b29,color:#50401b;
+    class browser,frontend,api,router,worker app;
+    class core,siteA,siteB,siteC sql;
+    class mongo json;
+    class minio media;
+    class neo graphdb;
+    class scope note;

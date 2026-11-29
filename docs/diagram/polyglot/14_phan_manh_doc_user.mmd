@@ -1,0 +1,41 @@
+%%{init: {"flowchart": {"wrappingWidth": 560, "subGraphTitleMargin": {"top": 12, "bottom": 32}}}}%%
+flowchart TB
+    original["BẢNG USER TRƯỚC MIGRATION 003 — 20 CỘT<br/>Định danh + trạng thái + hồ sơ + bí mật xác thực + số dư ví<br/>Phân mảnh dọc: chia nhóm CỘT, lặp lại user_id để liên kết"]
+    migration["MIGRATION 003_vertical_split.sql<br/>Đổi bảng user thành user_core; chuyển cột sang ba bảng con<br/>Thực hiện trong transaction; giữ khóa và kiểm tái dựng hai chiều"]
+
+    subgraph SQL["CÙNG MỘT POSTGRESQL DATABASE"]
+        direction TB
+        core["USER_CORE — DANH TÍNH / TRẠNG THÁI<br/>user_id — PRIMARY KEY<br/>username, email<br/>is_active, is_deleted, email_verified<br/>created_at, updated_at, last_login, trust_score"]
+        profile["USER_PROFILE — HỒ SƠ<br/>user_id — PRIMARY KEY + FOREIGN KEY<br/>full_name, phone_number<br/>address, avatar_url"]
+        secret["USER_SECRET — XÁC THỰC<br/>user_id — PRIMARY KEY + FOREIGN KEY<br/>password_hash, random_key<br/>email_verification_token, password_reset_token<br/>password_reset_expires"]
+        wallet["USER_WALLET — VÍ<br/>user_id — PRIMARY KEY + FOREIGN KEY<br/>balance — NUMERIC(18,4)"]
+        joined["VIEW USERS_FULL — CHỈ ĐỌC<br/>user_core INNER JOIN user_profile USING(user_id)<br/>INNER JOIN user_secret USING(user_id)<br/>INNER JOIN user_wallet USING(user_id)<br/>Chọn lại 20 cột gốc, không lặp user_id"]
+        core -->|"Một core → tối đa một profile"| profile
+        core -->|"Một core → tối đa một secret"| secret
+        core -->|"Một core → tối đa một wallet"| wallet
+        core -->|"Khóa tái dựng"| joined
+        profile -->|"JOIN bằng user_id"| joined
+        secret -->|"JOIN bằng user_id"| joined
+        wallet -->|"JOIN bằng user_id"| joined
+    end
+
+    integrity["RÀNG BUỘC VÀ KIỂM CHỨNG<br/>Ba bảng con: FK user_id → user_core(user_id), ON DELETE CASCADE.<br/>FK không bắt buộc mọi core có đủ ba bảng con; ứng dụng cần tạo đủ trong transaction.<br/>Migration so dữ liệu trước tách và users_full bằng EXCEPT ALL hai chiều.<br/>users_full dùng INNER JOIN: thiếu một mảnh con thì dòng không xuất hiện trong view."]
+    benefit["Ý NGHĨA THIẾT KẾ<br/>Nhóm dữ liệu theo cách truy cập; có cơ sở cấp quyền riêng cho secret / wallet.<br/>Truy vấn hồ sơ không cần đọc bí mật xác thực; đánh đổi là JOIN và phối hợp ghi."]
+
+    original --> migration
+    migration --> core
+    joined --> integrity
+    integrity --> benefit
+
+    classDef source fill:#edf2ff,stroke:#5865a8,color:#17213c;
+    classDef identity fill:#e8f1ff,stroke:#3972a8,color:#14253c;
+    classDef profiledb fill:#e7f5ee,stroke:#278365,color:#143c30;
+    classDef secretdb fill:#fff0e5,stroke:#c77832,color:#573719;
+    classDef walletdb fill:#eeeaff,stroke:#8060b7,color:#352650;
+    classDef note fill:#fff8df,stroke:#b58b29,color:#50401b;
+    class original,migration,joined source;
+    class core identity;
+    class profile profiledb;
+    class secret secretdb;
+    class wallet walletdb;
+    class integrity,benefit note;
