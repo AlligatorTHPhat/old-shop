@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient, HttpEventType } from '@angular/common/http';
 import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
@@ -6,6 +6,13 @@ import { environment } from '../../../../environments/environment';
 import { UIService } from '../../../core/services/ui.service';
 import { mediaUrl } from '../../../core/utils/media-url';
 import { ProductVideoComponent } from '../../../shared/components/product-video/product-video';
+import { Product } from '../../../core/models';
+
+interface UploadAnnotation {
+  preview: string;
+  caption: string;
+  description: string;
+}
 
 declare var bootstrap: any;
 
@@ -16,7 +23,7 @@ declare var bootstrap: any;
   templateUrl: './product-manage.html',
   styleUrl: './product-manage.scss'
 })
-export class ProductManageComponent implements OnInit {
+export class ProductManageComponent implements OnInit, OnDestroy {
   private http = inject(HttpClient);
   private fb = inject(FormBuilder);
   private uiService = inject(UIService);
@@ -55,7 +62,7 @@ export class ProductManageComponent implements OnInit {
   imagePreview(url: string) { return mediaUrl(url, 'assets/placeholder.jpg'); }
 
   saveImageMetadata() {
-    if (this.savingImageMetadata || this.imageMetadataStatus !== 'available') return;
+    if (this.savingImageMetadata || !['available', 'missing'].includes(this.imageMetadataStatus)) return;
     this.savingImageMetadata = true;
     const body = this.imageMetadata.map(({ image_id, caption, description }) => ({
       image_id, caption: caption.trim() || null, description: description.trim() || null
@@ -78,6 +85,8 @@ export class ProductManageComponent implements OnInit {
   categories: any[] = [];
   productForm!: FormGroup;
   selectedFiles: File[] = [];
+  uploadAnnotations: UploadAnnotation[] = [];
+  createdListing: Product | null = null;
   videoMode: 'none' | 'link' | 'upload' = 'none';
   selectedVideo: File | null = null;
   existingVideoUrl: string | null = null;
@@ -246,7 +255,10 @@ export class ProductManageComponent implements OnInit {
     this.isEditMode = !!p;
     this.editingProductId = p ? p.product_id : null;
     this.isSubmitting = false;
+    this.clearUploadPreviews();
     this.selectedFiles = [];
+    this.createdListing = null;
+    this.productForm.enable();
     this.selectedVideo = null;
     this.uploadProgress = null;
     this.existingVideoUrl = p?.video_url || null;
@@ -274,7 +286,27 @@ export class ProductManageComponent implements OnInit {
   }
 
   onFileSelected(event: any) {
-    if (event.target.files.length > 0) this.selectedFiles = Array.from(event.target.files);
+    if (this.isSubmitting || this.createdListing) return;
+    const files: File[] = Array.from(event.target.files || []);
+    if (files.length > 20) {
+      event.target.value = '';
+      this.uiService.showError('Chọn tối đa 20 ảnh cho mỗi sản phẩm.');
+      return;
+    }
+    this.clearUploadPreviews();
+    this.selectedFiles = files;
+    this.uploadAnnotations = files.map(file => ({
+      preview: URL.createObjectURL(file), caption: '', description: ''
+    }));
+  }
+
+  private clearUploadPreviews() {
+    this.uploadAnnotations.forEach(image => URL.revokeObjectURL(image.preview));
+    this.uploadAnnotations = [];
+  }
+
+  ngOnDestroy() {
+    this.clearUploadPreviews();
   }
 
   changeVideoMode(value: 'none' | 'link' | 'upload') {
@@ -300,6 +332,10 @@ export class ProductManageComponent implements OnInit {
 
   onSubmit() {
     if (this.isSubmitting) return;
+    if (this.createdListing) {
+      this.saveCreatedImageMetadata();
+      return;
+    }
     if (this.productForm.invalid) {
       this.productForm.markAllAsTouched();
       this.uiService.showError('Vui lòng điền đầy đủ các thông tin bắt buộc.', 'Thiếu thông tin');
@@ -354,10 +390,13 @@ export class ProductManageComponent implements OnInit {
           this.cdr.detectChanges();
         }
         if (event.type !== HttpEventType.Response) return;
-        // Lược bỏ Modal Success, chỉ Đóng form và Cập nhật bảng
-        this.isSubmitting = false;
-        this.closeModal();
-        this.loadProducts();
+        if (!this.isEditMode && this.uploadAnnotations.some(image => image.caption.trim() || image.description.trim())) {
+          this.createdListing = event.body as Product;
+          this.productForm.disable();
+          this.saveCreatedImageMetadata();
+        } else {
+          this.finishSubmission();
+        }
       },
       error: (err) => {
         this.isSubmitting = false;
@@ -368,6 +407,42 @@ export class ProductManageComponent implements OnInit {
         this.cdr.detectChanges();
       }
     });
+  }
+
+  private saveCreatedImageMetadata() {
+    const product = this.createdListing;
+    if (!product) return;
+    const images = [...(product.product_images || [])].sort((a, b) =>
+      a.display_order - b.display_order || a.image_id - b.image_id);
+    if (images.length !== this.selectedFiles.length) {
+      this.isSubmitting = false;
+      this.uiService.showError('Sản phẩm đã được tạo nhưng danh sách ảnh chưa đầy đủ. Mở Mô tả ảnh trong danh sách sản phẩm để bổ sung.', 'Chưa lưu mô tả ảnh');
+      this.cdr.detectChanges();
+      return;
+    }
+    const entries = images.map((image, index) => ({
+      image_id: image.image_id,
+      caption: this.uploadAnnotations[index]?.caption.trim() || null,
+      description: this.uploadAnnotations[index]?.description.trim() || null,
+    }));
+    this.isSubmitting = true;
+    this.http.put(`${this.apiUrl}/products/${product.product_id}/images/metadata`, entries).subscribe({
+      next: () => this.finishSubmission(),
+      error: err => {
+        this.isSubmitting = false;
+        const detail = typeof err.error?.detail === 'string' ? err.error.detail : 'Kho metadata ảnh đang tạm thời không khả dụng.';
+        this.uiService.showError(`${detail} Sản phẩm đã được tạo; bấm Lưu mô tả ảnh để thử lại.`, 'Chưa lưu mô tả ảnh');
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  private finishSubmission() {
+    this.isSubmitting = false;
+    this.createdListing = null;
+    this.closeModal();
+    this.loadProducts();
+    this.cdr.detectChanges();
   }
 
   openConfirmModal(product: any, newStatus: number) {
@@ -401,7 +476,11 @@ export class ProductManageComponent implements OnInit {
   }
 
   closeModal() {
+    if (this.isSubmitting) return;
     this.showModal = false;
     this.isSubmitting = false;
+    this.clearUploadPreviews();
+    if (this.createdListing) this.loadProducts();
+    this.createdListing = null;
   }
 }

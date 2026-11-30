@@ -9,17 +9,17 @@ os.environ.setdefault("SECRET_KEY", "image-metadata-unit-tests")
 os.environ["DEBUG"] = "false"
 
 import pytest
+from etl.load import pg_fields
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
-from pymongo.errors import ConnectionFailure
+from pymongo.errors import ConnectionFailure, DuplicateKeyError
 
 from app.api.v1 import products
 from app.schemas.catalog import ImageMetadataInput, ProductDetailResponse
 from app.schemas.documents import ProductDetails
 from app.services import image_metadata
 from app.services.mongo_schema import validators
-from etl.load import pg_fields
 
 
 @pytest.fixture
@@ -81,6 +81,50 @@ def test_missing_projection_is_not_upserted(mongo):
         image_metadata.replace(10, [ImageMetadataInput(image_id=21, caption="Photo")])
     assert error.value.status_code == 409
     assert "upsert" not in mongo.update_one.call_args.kwargs
+
+
+@pytest.mark.parametrize("concurrent_insert", [False, True])
+def test_seller_can_save_before_etl_without_replacing_concurrent_data(mongo, monkeypatch, concurrent_insert):
+    document = ProductDetails.model_validate(
+        {
+            "_id": "product:10",
+            "product_id": 10,
+            "category_id": 1,
+            "updated_at": datetime(2026, 11, 30, tzinfo=UTC),
+        }
+    ).model_dump(by_alias=True)
+    build = MagicMock(return_value=document)
+    monkeypatch.setattr(image_metadata, "initial_product_document", build)
+    mongo.update_one.side_effect = [
+        SimpleNamespace(matched_count=0),
+        DuplicateKeyError("concurrent ETL insert") if concurrent_insert else SimpleNamespace(matched_count=0),
+        SimpleNamespace(matched_count=1),
+    ]
+    image_metadata.replace(10, [ImageMetadataInput(image_id=21, caption="Máy tính đời mới X")], initialize_missing=True)
+    build.assert_called_once_with(10)
+    initial = mongo.update_one.call_args_list[1]
+    assert initial.args == ({"product_id": 10}, {"$setOnInsert": document})
+    assert initial.kwargs == {"upsert": True}
+    update = mongo.update_one.call_args_list[2].args[1][0]["$set"]
+    assert update["image_metadata"]["$literal"][0]["caption"] == "Máy tính đời mới X"
+    assert update["graph_pending_revision"] == update["metadata_revision"]
+
+
+def test_initialization_outage_reports_retryable_error(mongo, monkeypatch):
+    monkeypatch.setattr(image_metadata, "initial_product_document", lambda _: {"_id": "product:10"})
+    mongo.update_one.side_effect = [SimpleNamespace(matched_count=0), ConnectionFailure("offline")]
+    with pytest.raises(HTTPException) as error:
+        image_metadata.replace(10, [], initialize_missing=True)
+    assert error.value.status_code == 503
+
+
+def test_existing_metadata_does_not_initialize_or_reset_revision(mongo, monkeypatch):
+    build = MagicMock()
+    monkeypatch.setattr(image_metadata, "initial_product_document", build)
+    mongo.update_one.return_value.matched_count = 1
+    image_metadata.replace(10, [], initialize_missing=True)
+    build.assert_not_called()
+    assert mongo.update_one.call_count == 1
 
 
 def test_etl_cannot_overwrite_annotations():
@@ -149,6 +193,7 @@ def test_api_validates_image_membership_and_duplicates(client):
     store.assert_not_called()
     assert http.put("/products/10/images/metadata", json=[{"image_id": 21, "caption": " Back "}]).status_code == 200
     assert store.call_args.args[1][0].caption == "Back"
+    assert store.call_args.kwargs == {"initialize_missing": True}
 
 
 def test_api_rejects_other_seller(client):

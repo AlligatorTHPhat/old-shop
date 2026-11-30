@@ -156,7 +156,7 @@ def edit_metadata(
         submitted = [entry.image_id for entry in entries]
         if len(submitted) != len(set(submitted)) or not set(submitted).issubset(current):
             raise HTTPException(422, "Duplicate image or image outside product")
-        image_metadata.replace(product_id, entries)
+        image_metadata.replace(product_id, entries, initialize_missing=True)
     return {"message": "Đã lưu mô tả ảnh; tìm kiếm đồ thị sẽ được đồng bộ.", "search_sync_status": "pending"}
 
 

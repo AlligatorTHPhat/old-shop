@@ -143,11 +143,12 @@
             <i class="bi" [class.bi-pencil-square]="isEditMode" [class.bi-plus-circle]="!isEditMode" class="text-primary me-2"></i>
             {{ isEditMode ? 'Cập nhật sản phẩm' : 'Đăng sản phẩm mới' }}
           </h5>
-          <button type="button" class="btn-close" (click)="closeModal()"></button>
+          <button type="button" class="btn-close" (click)="closeModal()" [disabled]="isSubmitting"></button>
         </div>
         
         <div class="modal-body p-4 bg-light">
           <form [formGroup]="productForm" (ngSubmit)="onSubmit()">
+            <p *ngIf="createdListing" role="status" class="alert alert-warning">Sản phẩm #{{ createdListing.product_id }} đã được tạo. Hoàn tất lưu mô tả ảnh bên dưới; bấm lại sẽ không đăng thêm sản phẩm.</p>
             
             <div class="card mb-4 border-0 shadow-sm bg-white">
               <div class="card-body p-4">
@@ -164,9 +165,20 @@
                       <option *ngFor="let cat of (categories || [])" [value]="cat.category_id">{{cat.name}}</option>
                     </select>
                   </div>
-                  <div class="col-md-6">
+                  <div class="col-md-6" *ngIf="!isEditMode">
                     <label for="fileUpload" class="form-label text-muted fw-bold small text-uppercase">Hình ảnh (Nhiều ảnh) *</label>
-                    <input type="file" id="fileUpload" class="form-control" (change)="onFileSelected($event)" multiple accept="image/*">
+                    <input type="file" id="fileUpload" class="form-control" (change)="onFileSelected($event)" multiple accept="image/*" [disabled]="isSubmitting || !!createdListing">
+                  </div>
+                  <div class="col-12" *ngIf="!isEditMode && uploadAnnotations.length">
+                    <p class="text-muted">Mô tả từng ảnh để người mua tìm theo từ khóa sau khi sản phẩm được duyệt.</p>
+                    <div *ngFor="let image of uploadAnnotations; let i = index" class="border rounded p-3 mb-3">
+                      <img [src]="image.preview" [alt]="selectedFiles[i].name" style="width:160px;height:120px;object-fit:contain">
+                      <p class="small text-muted text-break">{{ selectedFiles[i].name }}</p>
+                      <label [for]="'upload-caption-' + i" class="form-label">Chú thích ngắn</label>
+                      <input [id]="'upload-caption-' + i" class="form-control mb-2" [(ngModel)]="image.caption" [ngModelOptions]="{standalone: true}" maxlength="255" [disabled]="isSubmitting">
+                      <label [for]="'upload-description-' + i" class="form-label">Mô tả chi tiết ảnh</label>
+                      <textarea [id]="'upload-description-' + i" class="form-control" [(ngModel)]="image.description" [ngModelOptions]="{standalone: true}" maxlength="4000" rows="3" [disabled]="isSubmitting"></textarea>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -250,10 +262,10 @@
           </form>
         </div>
         <div class="modal-footer border-top bg-white pt-3 pb-3 px-4">
-          <button class="btn btn-outline-secondary px-4 fw-bold" (click)="closeModal()">Hủy bỏ</button>
+          <button class="btn btn-outline-secondary px-4 fw-bold" (click)="closeModal()" [disabled]="isSubmitting">{{ createdListing ? 'Đóng' : 'Hủy bỏ' }}</button>
           <button class="btn custom-btn-primary px-5 shadow-sm fw-bold" (click)="onSubmit()" [disabled]="isSubmitting">
             <i class="bi" [class.bi-cloud-arrow-up]="!isSubmitting" [class.spinner-border]="isSubmitting" [class.spinner-border-sm]="isSubmitting"></i> 
-            {{ isSubmitting ? 'Đang lưu...' : 'Lưu Sản Phẩm' }}
+            {{ isSubmitting ? 'Đang lưu...' : createdListing ? 'Lưu mô tả ảnh' : 'Lưu Sản Phẩm' }}
           </button>
         </div>
       </div>
@@ -328,21 +340,21 @@
     </div>
     <div class="modal-body">
       <p *ngIf="imageMetadataStatus === 'loading'" role="status">Đang tải mô tả ảnh…</p>
-      <p *ngIf="imageMetadataStatus !== 'available' && imageMetadataStatus !== 'loading'" role="alert">
+      <p *ngIf="imageMetadataStatus !== 'available' && imageMetadataStatus !== 'missing' && imageMetadataStatus !== 'loading'" role="alert">
         Chưa tải được metadata ảnh. Hãy thử lại sau khi sản phẩm được đồng bộ.
       </p>
       <p class="text-muted">Ghi rõ góc chụp, màu sắc và khuyết điểm nhìn thấy để người mua tìm kiếm chính xác hơn.</p>
       <div *ngFor="let image of imageMetadata" class="border rounded p-3 mb-3">
         <img [src]="imagePreview(image.image_url)" [alt]="image.caption || 'Ảnh sản phẩm'" style="width:120px;height:90px;object-fit:contain">
         <label [for]="'image-caption-' + image.image_id" class="form-label d-block mt-2">Chú thích ngắn</label>
-        <input [id]="'image-caption-' + image.image_id" class="form-control" [(ngModel)]="image.caption" maxlength="255" [disabled]="savingImageMetadata || imageMetadataStatus !== 'available'">
+        <input [id]="'image-caption-' + image.image_id" class="form-control" [(ngModel)]="image.caption" maxlength="255" [disabled]="savingImageMetadata || !['available', 'missing'].includes(imageMetadataStatus)">
         <label [for]="'image-description-' + image.image_id" class="form-label mt-2">Mô tả chi tiết ảnh</label>
-        <textarea [id]="'image-description-' + image.image_id" class="form-control" [(ngModel)]="image.description" maxlength="4000" rows="3" [disabled]="savingImageMetadata || imageMetadataStatus !== 'available'"></textarea>
+        <textarea [id]="'image-description-' + image.image_id" class="form-control" [(ngModel)]="image.description" maxlength="4000" rows="3" [disabled]="savingImageMetadata || !['available', 'missing'].includes(imageMetadataStatus)"></textarea>
       </div>
     </div>
     <div class="modal-footer">
       <button class="btn btn-secondary" [disabled]="savingImageMetadata" (click)="imageMetadataProductId = null">Đóng</button>
-      <button class="btn btn-primary" [disabled]="savingImageMetadata || imageMetadataStatus !== 'available'" (click)="saveImageMetadata()">{{ savingImageMetadata ? 'Đang lưu…' : 'Lưu mô tả ảnh' }}</button>
+      <button class="btn btn-primary" [disabled]="savingImageMetadata || !['available', 'missing'].includes(imageMetadataStatus)" (click)="saveImageMetadata()">{{ savingImageMetadata ? 'Đang lưu…' : 'Lưu mô tả ảnh' }}</button>
     </div>
   </div></div>
 </div>

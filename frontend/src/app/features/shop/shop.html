@@ -84,12 +84,14 @@
         </div>
 
         <div class="form-check mb-3">
-          <input id="graph-image-search" class="form-check-input" type="checkbox" [(ngModel)]="graphImageSearch">
+          <input id="graph-image-search" class="form-check-input" type="checkbox" [ngModel]="graphImageSearch" (ngModelChange)="onGraphImageSearchChange($event)">
           <label for="graph-image-search" class="form-check-label">Tìm từng ảnh theo chú thích và mô tả (theo từ khóa)</label>
         </div>
         <section *ngIf="graphImageSearch" aria-label="Kết quả tìm ảnh">
           <p *ngIf="loadingImages" role="status">Đang tìm ảnh…</p>
           <p *ngIf="imageSearchError" class="text-danger" role="alert">{{ imageSearchError }}</p>
+          <p *ngIf="!loadingImages && !imageSearchError && !imageSearchCompleted" role="status">Nhập từ khóa trong chú thích hoặc mô tả ảnh rồi bấm Tìm kiếm.</p>
+          <p *ngIf="!loadingImages && !imageSearchError && imageSearchCompleted && matchedImages.length === 0" role="status">Không tìm thấy ảnh phù hợp với từ khóa.</p>
           <div class="row g-3">
             <figure *ngFor="let image of matchedImages" class="col-md-6">
               <a [routerLink]="['/shop/product', image.product_id]">
@@ -148,14 +150,14 @@
         </div>
 
         <!-- No Products -->
-        <div *ngIf="!loading && products.length === 0" class="text-center py-5">
+        <div *ngIf="!loading && !graphImageSearch && products.length === 0" class="text-center py-5">
           <i class="bi bi-search display-1 text-muted"></i>
           <h3 class="mt-3">Không tìm thấy sản phẩm</h3>
           <p class="text-muted">Thử thay đổi bộ lọc hoặc tìm kiếm</p>
         </div>
 
         <!-- Pagination -->
-        <div *ngIf="!loading && products.length > 0" class="row mt-5">
+        <div *ngIf="!loading && !graphImageSearch && products.length > 0" class="row mt-5">
           <div class="col-12">
             <nav aria-label="Product pagination">
               <ul class="pagination justify-content-center">

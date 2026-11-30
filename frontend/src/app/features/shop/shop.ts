@@ -36,6 +36,7 @@ export class ShopComponent implements OnInit {
   matchedImages: ImageSearchResult[] = [];
   imageSearchCursor: string | null = null;
   loadingImages = false;
+  imageSearchCompleted = false;
   imageSearchError = '';
   private imageSearchRequest = 0;
   appliedImageSearch = false;
@@ -192,6 +193,19 @@ export class ShopComponent implements OnInit {
     }
   }
 
+  onGraphImageSearchChange(enabled: boolean) {
+    this.graphImageSearch = enabled;
+    ++this.imageSearchRequest;
+    this.loadingImages = false;
+    this.imageSearchCompleted = false;
+    this.imageSearchError = '';
+    this.matchedImages = [];
+    this.imageSearchCursor = null;
+    if (enabled && this.searchQuery.trim()) {
+      this.runImageSearch();
+    }
+  }
+
   runImageSearch(more = false) {
     if (!this.searchQuery.trim()) {
       this.imageSearchError = 'Nhập từ khóa trong mô tả ảnh.';
@@ -200,13 +214,18 @@ export class ShopComponent implements OnInit {
     const requestId = ++this.imageSearchRequest;
     this.loadingImages = true;
     this.imageSearchError = '';
-    if (!more) this.matchedImages = [];
+    if (!more) {
+      this.matchedImages = [];
+      this.imageSearchCursor = null;
+      this.imageSearchCompleted = false;
+    }
     this.productService.searchImages(this.searchQuery.trim(), more ? this.imageSearchCursor || undefined : undefined).subscribe({
       next: response => {
         if (requestId !== this.imageSearchRequest) return;
         this.matchedImages = more ? [...this.matchedImages, ...response.items] : response.items;
         this.imageSearchCursor = response.next_cursor;
         this.loadingImages = false;
+        this.imageSearchCompleted = true;
         this.cdr.detectChanges();
       },
       error: () => {

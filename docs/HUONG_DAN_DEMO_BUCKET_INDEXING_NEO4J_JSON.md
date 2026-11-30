@@ -1,6 +1,6 @@
 # Kiểm tra tiếp: bucket A/B, indexing, Neo4j và cấu trúc JSON
 
-Đối chiếu source **28/11/2026**. Đây là hướng dẫn thao tác và thu bằng chứng, không tự chạy move/restore hoặc khẳng định các lệnh đã đạt trên máy B của bạn. Source hiện dùng collection **`order_snapshots`**, theo `backend/etl/extract.py` và `app/schemas/documents.py`; không dùng tên `orders` của mảng dữ liệu seed làm tên collection.
+Đối chiếu source **30/11/2026**. Đây là hướng dẫn thao tác và thu bằng chứng, không tự chạy move/restore hoặc khẳng định các lệnh đã đạt trên máy B của bạn. Source hiện dùng collection **`order_snapshots`**, theo `backend/etl/extract.py` và `app/schemas/documents.py`; không dùng tên `orders` của mảng dữ liệu seed làm tên collection.
 
 Thứ tự demo: **xem dữ liệu A/B → đo index → sửa caption và truy vấn Neo4j → kiểm JSON → move A→B→A → backup/restore clone**. PostgreSQL/Mongo/MinIO bạn đã kiểm riêng sẽ được dùng làm nguồn đối chiếu.
 
@@ -250,6 +250,12 @@ dca exec -T tools python -m scripts.graph status
 ```
 
 Trong Neo4j Browser, chạy riêng từng lệnh trong [neo4j_queries.cypher](demo/neo4j_queries.cypher). Đầu tiên lấy product ID thật trong đúng namespace, rồi đổi `$pid`.
+
+Có thể thử trực tiếp trên frontend tại `http://localhost:57700`: đăng nhập người bán, vào `/seller/product-manage`, chọn **Đăng sản phẩm mới** và tải ảnh. Mỗi ảnh đã chọn có ô **Chú thích ngắn** và **Mô tả chi tiết ảnh**. Đây là metadata từng ảnh; ô **Mô tả sản phẩm** chỉ ghi mô tả chung và không được dùng cho tìm từng ảnh bằng Neo4j.
+
+Điền một từ khóa riêng như `demoneoalpha` vào chú thích rồi lưu sản phẩm. Giao diện tạo sản phẩm trước để nhận ID ảnh, sau đó lưu annotation qua `PUT /api/v1/products/{pid}/images/metadata`. Backend có thể khởi tạo document hợp lệ nếu ETL chưa tạo; các lần ETL sau giữ nguyên annotation. Nếu bước lưu annotation lỗi, form giữ nội dung và nút **Lưu mô tả ảnh** thử lại trên cùng sản phẩm đã tạo. Không cần đăng lại sản phẩm.
+
+Sau khi sản phẩm được duyệt, đang hiển thị và worker đã đồng bộ, vào `/shop`, chọn **Tìm từng ảnh theo chú thích và mô tả (theo từ khóa)** và tìm `demoneoalpha`. Network phải có response `/api/v1/images/search` với `items` chứa đúng `image_id`/`product_id`. Preview của một request `.jpg` chỉ chứng minh file ảnh tải được. Có thể sửa annotation sau đó bằng nút **Mô tả ảnh** ở danh sách sản phẩm.
 
 Demo xác định graph thật sự được ứng dụng sử dụng:
 

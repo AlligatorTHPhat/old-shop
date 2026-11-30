@@ -4,7 +4,7 @@ import re
 
 from fastapi import HTTPException
 from pydantic import TypeAdapter, ValidationError
-from pymongo.errors import PyMongoError
+from pymongo.errors import DuplicateKeyError, PyMongoError
 
 from app.core.config import settings
 from app.schemas.catalog import ImageMetadataInput, ProductDetailResponse
@@ -37,7 +37,24 @@ def enrich(response: ProductDetailResponse) -> ProductDetailResponse:
         return response.model_copy(update={"image_metadata_status": "unavailable"})
 
 
-def replace(product_id: int, entries: list[ImageMetadataInput]) -> None:
+def initial_product_document(product_id: int) -> dict:
+    """Build a complete validated projection from SQL, including current image membership."""
+    if settings.BUCKET_MODE:
+        from app.buckets import catalogue
+        from app.buckets.documents import product_document
+
+        return product_document(catalogue.get(product_id, public=False))
+    from etl.extract import Source
+    from etl.pipelines.documents import project
+
+    with Source() as source:
+        document = project(source, "product", {"id": product_id}, None)
+    if document is None or document["deleted"]:
+        raise HTTPException(404, "Product not found")
+    return document
+
+
+def replace(product_id: int, entries: list[ImageMetadataInput], *, initialize_missing: bool = False) -> None:
     """Replace the product's annotation set atomically, without touching ETL-owned fields."""
     if not settings.MONGO_URI:
         raise HTTPException(503, "Chưa cấu hình kho metadata ảnh.")
@@ -57,6 +74,20 @@ def replace(product_id: int, entries: list[ImageMetadataInput]) -> None:
         )
     except PyMongoError as exc:
         raise HTTPException(503, "Không thể lưu metadata ảnh. Vui lòng thử lại.") from exc
+    if not result.matched_count and initialize_missing:
+        # An authenticated SQL owner has already checked membership. Insert the full
+        # contract only if absent, preserving concurrent ETL and Mongo-owned fields.
+        document = initial_product_document(product_id)
+        try:
+            get_database().product_details.update_one(
+                {"product_id": product_id}, {"$setOnInsert": document}, upsert=True
+            )
+        except DuplicateKeyError:
+            # The unique product_id/_id indexes arbitrate concurrent first writes.
+            pass
+        except PyMongoError as exc:
+            raise HTTPException(503, "Không thể lưu metadata ảnh. Vui lòng thử lại.") from exc
+        return replace(product_id, entries)
     if not result.matched_count:
         raise HTTPException(409, "Sản phẩm chưa được đồng bộ metadata. Vui lòng thử lại sau khi ETL hoàn tất.")
 
