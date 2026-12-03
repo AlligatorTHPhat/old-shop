@@ -465,6 +465,41 @@ ssh "$B_SSH" "sha256sum oldshop-demo-backups/site-A-$BACKUP_STAMP.dump"
 scp "$B_SSH:oldshop-demo-backups/site-A-$BACKUP_STAMP.dump" "$BACKUP_DIR/site-A-roundtrip.dump"
 sha256sum "$BACKUP_DIR/site-A.dump" "$BACKUP_DIR/site-A-roundtrip.dump"
 ```
+cách khác cho máy B
+
+```bash
+A_SSH='xx@xxx.xxx.xx.x'
+BACKUP_STAMP='20261203-000118'
+A_BACKUP_DIR="/home/phat/oldshop-backups/$BACKUP_STAMP"
+B_BACKUP_DIR="$HOME/oldshop-demo-backups"
+
+umask 077
+mkdir -p "$B_BACKUP_DIR"
+
+scp "${A_SSH}:${A_BACKUP_DIR}/site-A.dump" "$B_BACKUP_DIR/site-A-${BACKUP_STAMP}.dump"
+scp "${A_SSH}:${A_BACKUP_DIR}/site-B.dump" "$B_BACKUP_DIR/site-B-${BACKUP_STAMP}.dump"
+
+sha256sum "$B_BACKUP_DIR/site-A-${BACKUP_STAMP}.dump" "$B_BACKUP_DIR/site-B-${BACKUP_STAMP}.dump"
+```
+
+```bash
+scp "$B_BACKUP_DIR/site-A-${BACKUP_STAMP}.dump" "${A_SSH}:${A_BACKUP_DIR}/site-A-roundtrip.dump"
+scp "$B_BACKUP_DIR/site-B-${BACKUP_STAMP}.dump" "${A_SSH}:${A_BACKUP_DIR}/site-B-roundtrip.dump"
+```
+
+Xác nhận nguyên vẹn trên máy A
+```bash
+BACKUP_DIR='/home/phat/oldshop-backups/20261203-000118'
+
+sha256sum "$BACKUP_DIR/site-A.dump" "$BACKUP_DIR/site-A-roundtrip.dump"
+
+sha256sum "$BACKUP_DIR/site-B.dump" "$BACKUP_DIR/site-B-roundtrip.dump"
+
+cmp --silent "$BACKUP_DIR/site-A.dump" "$BACKUP_DIR/site-A-roundtrip.dump" && echo 'Site A: file truyền hai chiều nguyên vẹn'
+
+cmp --silent "$BACKUP_DIR/site-B.dump" "$BACKUP_DIR/site-B-roundtrip.dump" && echo 'Site B: file truyền hai chiều nguyên vẹn'
+```
+
 
 Đây là minh chứng truyền archive hai chiều, không phải đồng bộ ownership. Archive có dữ liệu hệ thống; giữ thư mục private. Chưa cấu hình SSH thì dùng lệnh pg_dump/restore qua TCP ở trên, không cần cài SSH chỉ để chuyển dữ liệu database.
 
